@@ -1,6 +1,6 @@
 import { getConfig, buildUrl } from './config'
 import type { AiConfig } from './config'
-import { httpRequest, describeHttpError, parseJson } from './http'
+import { httpRequest, describeHttpError, parseJson, isDesktop } from './http'
 
 export interface AiMessage {
   role: 'user' | 'assistant'
@@ -25,7 +25,7 @@ async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: strin
       'Content-Type': 'application/json',
       'x-api-key': cfg.apiKey,
       'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
+      ...(isDesktop() ? {} : { 'anthropic-dangerous-direct-browser-access': 'true' }),
     },
     body: JSON.stringify({
       model: cfg.model,

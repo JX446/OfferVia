@@ -1,6 +1,6 @@
 import { buildUrl } from './config'
 import type { AiConfig } from './config'
-import { httpRequest, describeHttpError, parseJson } from './http'
+import { httpRequest, describeHttpError, parseJson, isDesktop } from './http'
 
 interface RawModel {
   id?: string
@@ -21,11 +21,18 @@ export async function fetchModels(cfg: AiConfig): Promise<string[]> {
     ? {
         'x-api-key': cfg.apiKey,
         'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
+        ...(isDesktop() ? {} : { 'anthropic-dangerous-direct-browser-access': 'true' }),
       }
     : { Authorization: `Bearer ${cfg.apiKey}` }
 
   const res = await httpRequest({ url, headers })
+
+  if (res.status === 404) {
+    throw new Error(
+      '该接口没有提供模型列表端点（404）。这不影响 AI 判题和提示功能，' +
+      '请点击右上角「手动输入」直接填写模型名称（例如 deepseek-chat）。',
+    )
+  }
   if (!res.ok) throw new Error(describeHttpError(res.status, res.text))
 
   const payload = parseJson<unknown>(res.text)
