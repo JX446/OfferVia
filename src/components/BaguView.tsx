@@ -1,18 +1,11 @@
 import { useState, useEffect } from 'react'
 import { baguQuestions } from '../data/bagu'
 import { evaluateBagu, hintForBagu } from '../services/ai'
+import { renderMarkdown } from '../utils/markdown'
 import './BaguView.css'
 
 const DIFF_MAP = { junior: '初级', mid: '中级', senior: '高级' }
 const DIFF_CLS = { junior: 'diff-easy', mid: 'diff-medium', senior: 'diff-hard' }
-
-function renderMarkdown(text: string) {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/```[\w]*\n([\s\S]*?)```/g, '<pre class="inline-code"><code>$1</code></pre>')
-    .replace(/\n/g, '<br/>')
-}
 
 interface Props {
   questionId: number

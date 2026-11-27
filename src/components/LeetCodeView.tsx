@@ -4,6 +4,7 @@ import { problems } from '../data/leetcode'
 import type { Difficulty } from '../data/leetcode'
 import { judgeCode, hintForProblem } from '../services/ai'
 import type { Theme } from '../theme'
+import { renderMarkdown } from '../utils/markdown'
 import './LeetCodeView.css'
 
 const DIFF_COLOR: Record<Difficulty, string> = {
@@ -40,10 +41,7 @@ function AiResult({ result, loading, error }: { result: string; loading: boolean
   if (error) return <div className="ai-result error">{error}</div>
   if (!result) return null
 
-  const html = result
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\n/g, '<br/>')
+  const html = renderMarkdown(result)
 
   return (
     <div className="ai-result success">
@@ -261,7 +259,7 @@ export default function LeetCodeView({ problemId, theme }: Props) {
           {aiHint && (
             <>
               <div className="ai-result-header"><span className="ai-label hint-label-color">AI 提示</span></div>
-              <div className="ai-result-body" dangerouslySetInnerHTML={{ __html: aiHint.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\n/g,'<br/>') }} />
+              <div className="ai-result-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(aiHint) }} />
             </>
           )}
         </div>

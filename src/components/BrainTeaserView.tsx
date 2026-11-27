@@ -1,17 +1,11 @@
 import { useState, useEffect } from 'react'
 import { brainTeasers } from '../data/brainTeasers'
 import { evaluateBrainTeaser, hintForBrainTeaser } from '../services/ai'
+import { renderMarkdown } from '../utils/markdown'
 import './BrainTeaserView.css'
 
 const DIFF_LABEL = { easy: '简单', medium: '中等', hard: '困难' }
 const DIFF_CLS = { easy: 'diff-easy', medium: 'diff-medium', hard: 'diff-hard' }
-
-function renderMarkdown(text: string) {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\n/g, '<br/>')
-}
 
 interface Props {
   teaserId: number

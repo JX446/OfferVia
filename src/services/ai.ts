@@ -7,6 +7,12 @@ export interface AiMessage {
   content: string
 }
 
+// Reasoning models spend part of this budget on thinking before emitting text,
+// so a small value leaves nothing for the visible answer.
+const MAX_TOKENS = 4096
+
+const FORMAT_RULE = '\n输出使用 Markdown；公式请用纯文本或代码块表达，不要使用 LaTeX 语法（如 \\( \\)、\\[ \\]、$）。'
+
 async function callAI(messages: AiMessage[], systemPrompt: string): Promise<string> {
   const cfg = getConfig()
   if (!cfg.apiKey) throw new Error('请先在设置中填写 API Key')
@@ -29,7 +35,7 @@ async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: strin
     },
     body: JSON.stringify({
       model: cfg.model,
-      max_tokens: 1024,
+      max_tokens: MAX_TOKENS,
       system,
       messages,
     }),
@@ -37,8 +43,20 @@ async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: strin
 
   if (!res.ok) throw new Error(describeHttpError(res.status, res.text))
 
-  const data = parseJson<{ content: { type: string; text: string }[] }>(res.text)
-  return data.content.find(b => b.type === 'text')?.text ?? ''
+  const data = parseJson<{
+    content?: { type: string; text?: string }[]
+    stop_reason?: string
+  }>(res.text)
+
+  const text = data.content?.find(b => b.type === 'text')?.text?.trim() ?? ''
+  if (!text) {
+    throw new Error(
+      data.stop_reason === 'max_tokens'
+        ? '模型把输出额度全用在思考阶段了，没有生成正文。请换用非推理模型，或重试。'
+        : '接口返回了空内容，请重试或更换模型。',
+    )
+  }
+  return text
 }
 
 async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string): Promise<string> {
@@ -52,7 +70,7 @@ async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string):
     },
     body: JSON.stringify({
       model: cfg.model,
-      max_tokens: 1024,
+      max_tokens: MAX_TOKENS,
       messages: [
         { role: 'system', content: system },
         ...messages,
@@ -62,8 +80,19 @@ async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string):
 
   if (!res.ok) throw new Error(describeHttpError(res.status, res.text))
 
-  const data = parseJson<{ choices: { message: { content: string } }[] }>(res.text)
-  return data.choices[0]?.message?.content ?? ''
+  const data = parseJson<{
+    choices?: { message?: { content?: string }; finish_reason?: string }[]
+  }>(res.text)
+
+  const text = data.choices?.[0]?.message?.content?.trim() ?? ''
+  if (!text) {
+    throw new Error(
+      data.choices?.[0]?.finish_reason === 'length'
+        ? '模型输出达到长度上限，未生成正文。请换用非推理模型，或重试。'
+        : '接口返回了空内容，请重试或更换模型。',
+    )
+  }
+  return text
 }
 
 // ── Public functions ──────────────────────────────────────────────────────────
@@ -74,7 +103,7 @@ export async function hintForProblem(
   language: string,
   userCode?: string,
 ): Promise<string> {
-  const system = `你是一位耐心的算法教练。给出引导性提示，不要直接给出完整解法。用中文回答，简洁清晰。`
+  const system = `你是一位耐心的算法教练。给出引导性提示，不要直接给出完整解法。用中文回答，简洁清晰。` + FORMAT_RULE
   const codeSection = userCode?.trim()
     ? `\n候选人当前代码：\n\`\`\`${language.toLowerCase()}\n${userCode}\n\`\`\``
     : ''
@@ -83,13 +112,13 @@ export async function hintForProblem(
 }
 
 export async function hintForBagu(question: string): Promise<string> {
-  const system = `你是一位技术面试教练。给出引导性提示帮助候选人自己回忆答案，不要直接回答问题。用中文，简洁。`
+  const system = `你是一位技术面试教练。给出引导性提示帮助候选人自己回忆答案，不要直接回答问题。用中文，简洁。` + FORMAT_RULE
   const prompt = `面试题：${question}\n\n请给出2-3个关键词或角度提示，帮助候选人理清思路，但不要直接给出答案内容。`
   return callAI([{ role: 'user', content: prompt }], system)
 }
 
 export async function hintForBrainTeaser(question: string): Promise<string> {
-  const system = `你是一位逻辑思维教练。给出引导性提示，让候选人自己推导出答案，不要揭示答案。用中文，简洁。`
+  const system = `你是一位逻辑思维教练。给出引导性提示，让候选人自己推导出答案，不要揭示答案。用中文，简洁。` + FORMAT_RULE
   const prompt = `智力题：${question}\n\n请给出1-2条引导性提示，指出解题关键切入点，不要说出答案。`
   return callAI([{ role: 'user', content: prompt }], system)
 }
@@ -100,19 +129,19 @@ export async function judgeCode(
   userCode: string,
   language: string,
 ): Promise<string> {
-  const system = `你是一位严谨、友善的算法面试官。用中文回答，格式清晰。`
+  const system = `你是一位严谨、友善的算法面试官。用中文回答，格式清晰。` + FORMAT_RULE
   const prompt = `题目：${problemTitle}\n\n题目描述：\n${problemDescription}\n\n候选人提交的代码（${language}）：\n\`\`\`${language.toLowerCase()}\n${userCode}\n\`\`\`\n\n请从以下几个维度评判：\n1. **正确性**：逻辑是否正确，有无边界 bug\n2. **时间复杂度**：分析并说明是否最优\n3. **空间复杂度**：分析并说明是否最优\n4. **代码质量**：可读性、命名、风格\n5. **改进建议**：如有更优解法请简要说明\n\n最后给出总体评分（满分 10 分）和一句总结。`
   return callAI([{ role: 'user', content: prompt }], system)
 }
 
 export async function evaluateBagu(question: string, userAnswer: string): Promise<string> {
-  const system = `你是一位经验丰富的技术面试官，专注于前端/全栈领域。用中文回答，格式清晰。`
+  const system = `你是一位经验丰富的技术面试官，专注于前端/全栈领域。用中文回答，格式清晰。` + FORMAT_RULE
   const prompt = `面试问题：${question}\n\n候选人的回答：\n${userAnswer}\n\n请评估这个回答：\n1. **覆盖度**：是否覆盖了核心知识点\n2. **准确性**：有无错误或误解\n3. **深度**：回答是否有足够深度\n4. **表达**：是否清晰有条理\n5. **补充**：指出遗漏的重要知识点\n\n给出总体评分（满分 10 分）和面试建议。`
   return callAI([{ role: 'user', content: prompt }], system)
 }
 
 export async function evaluateBrainTeaser(question: string, userAnswer: string): Promise<string> {
-  const system = `你是一位考察逻辑思维的面试官。用中文回答，格式清晰。`
+  const system = `你是一位考察逻辑思维的面试官。用中文回答，格式清晰。` + FORMAT_RULE
   const prompt = `智力题：${question}\n\n候选人的解题思路/答案：\n${userAnswer}\n\n请评估：\n1. **结论正确性**：答案是否正确\n2. **思路清晰度**：推理过程是否严密\n3. **方法亮点**：有哪些好的思维方式\n4. **改进点**：思路或表达上哪里可以更好\n5. **标准解法**：简要说明最优解题路径\n\n给出总体评分（满分 10 分）。`
   return callAI([{ role: 'user', content: prompt }], system)
 }
