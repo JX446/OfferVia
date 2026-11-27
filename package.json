@@ -6,6 +6,10 @@
   "private": true,
   "version": "0.1.0",
   "main": "electron/main.cjs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JX446/OfferVia.git"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -39,7 +43,14 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "OfferVia"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "JX446",
+        "repo": "OfferVia"
+      }
+    ]
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

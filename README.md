@@ -158,6 +158,17 @@ npm run electron:build
 
 打包后的应用内置 Chromium 和 Node.js，目标机器无需安装任何运行时。
 
+### 自动发布
+
+推送 `v*` 格式的 tag 会触发 GitHub Actions 自动构建，并把安装包发布到对应的 Release：
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+工作流（`.github/workflows/release.yml`）在 `windows-latest` 上安装依赖、从 tag 同步版本号、构建前端并调用 electron-builder 打包，产物同时上传为 Actions artifact。也可以在 Actions 页面手动触发（手动触发只构建上传 artifact，不创建 Release）。
+
 **应用图标：** 图标由 `scripts/make-icon.ps1`（GDI+ 绘制）和 `scripts/pack-ico.cjs`（多尺寸打包）生成，输出 `public/icon.ico` 和 `public/icon.png`：
 
 ```bash
