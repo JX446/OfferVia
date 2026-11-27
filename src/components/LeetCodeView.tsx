@@ -1,7 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import Editor from '@monaco-editor/react'
 import { problems } from '../data/leetcode'
-import type { LeetCodeProblem, Difficulty } from '../data/leetcode'
+import type { Difficulty } from '../data/leetcode'
 import { judgeCode, hintForProblem } from '../services/ai'
 import './LeetCodeView.css'
 
@@ -54,10 +54,13 @@ function AiResult({ result, loading, error }: { result: string; loading: boolean
   )
 }
 
-export default function LeetCodeView() {
-  const [selected, setSelected] = useState<LeetCodeProblem>(problems[0])
-  const [filter, setFilter] = useState<Difficulty | 'All'>('All')
-  const [search, setSearch] = useState('')
+interface Props {
+  problemId: number
+}
+
+export default function LeetCodeView({ problemId }: Props) {
+  const problem = problems.find(p => p.id === problemId) ?? problems[0]
+
   const [showSolution, setShowSolution] = useState(false)
   const [showHint, setShowHint] = useState(false)
   const [lang, setLang] = useState('TypeScript')
@@ -69,22 +72,14 @@ export default function LeetCodeView() {
   const [hintLoading, setHintLoading] = useState(false)
   const [hintError, setHintError] = useState('')
 
-  const filtered = useMemo(() =>
-    problems.filter(p =>
-      (filter === 'All' || p.difficulty === filter) &&
-      (p.title.toLowerCase().includes(search.toLowerCase()) ||
-       p.titleZh.includes(search))
-    ), [filter, search])
-
-  function selectProblem(p: LeetCodeProblem) {
-    setSelected(p)
+  useEffect(() => {
     setShowSolution(false)
     setShowHint(false)
     setAiResult('')
     setAiError('')
     setAiHint('')
     setHintError('')
-  }
+  }, [problem.id])
 
   function changeLang(l: string) {
     setLang(l)
@@ -99,7 +94,7 @@ export default function LeetCodeView() {
     setAiResult('')
     setAiError('')
     try {
-      const result = await judgeCode(selected.titleZh, selected.description, code, lang)
+      const result = await judgeCode(problem.titleZh, problem.description, code, lang)
       setAiResult(result)
     } catch (e) {
       setAiError((e as Error).message)
@@ -113,7 +108,7 @@ export default function LeetCodeView() {
     setAiHint('')
     setHintError('')
     try {
-      const result = await hintForProblem(selected.titleZh, selected.description, lang, code)
+      const result = await hintForProblem(problem.titleZh, problem.description, lang, code)
       setAiHint(result)
     } catch (e) {
       setHintError((e as Error).message)
@@ -123,179 +118,133 @@ export default function LeetCodeView() {
   }
 
   return (
-    <div className="lc-layout">
-      {/* Left: problem list */}
-      <div className="lc-list-panel">
-        <div className="panel-header">
-          <h2 className="panel-title">算法题库</h2>
-          <input
-            className="search-input"
-            placeholder="搜索题目…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-          <div className="filter-row">
-            {(['All', 'Easy', 'Medium', 'Hard'] as const).map(d => (
+    <div className="lc-detail-panel">
+      <div className="detail-header">
+        <div className="detail-title-row">
+          <span className={`diff-badge lg ${DIFF_COLOR[problem.difficulty]}`}>{problem.difficulty}</span>
+          <h1 className="detail-title">#{problem.id} {problem.titleZh}</h1>
+        </div>
+        <div className="tag-list">
+          {problem.tags.map(t => <span key={t} className="tag">{t}</span>)}
+        </div>
+      </div>
+
+      <div className="detail-section">
+        <h3 className="section-label">题目描述</h3>
+        <p className="detail-desc">{problem.description}</p>
+      </div>
+
+      <div className="detail-section">
+        <h3 className="section-label">示例</h3>
+        {problem.examples.map((ex, i) => (
+          <div key={i} className="example-block">
+            <div className="example-line"><span className="ex-key">输入：</span><code>{ex.input}</code></div>
+            <div className="example-line"><span className="ex-key">输出：</span><code>{ex.output}</code></div>
+            {ex.explanation && <div className="example-line ex-explain"><span className="ex-key">解释：</span>{ex.explanation}</div>}
+          </div>
+        ))}
+      </div>
+
+      <div className="action-row">
+        <button className="action-btn hint-btn" onClick={() => setShowHint(v => !v)}>
+          {showHint ? '隐藏提示' : '💡 显示提示'}
+        </button>
+        <button className="action-btn solution-btn" onClick={() => setShowSolution(v => !v)}>
+          {showSolution ? '隐藏题解' : '✨ 查看题解'}
+        </button>
+      </div>
+
+      {showHint && (
+        <div className="reveal-block hint-block">
+          <span className="reveal-label">提示</span>
+          <p>{problem.hint}</p>
+        </div>
+      )}
+
+      {showSolution && (
+        <div className="reveal-block solution-block">
+          <span className="reveal-label">参考题解</span>
+          <pre className="code-block"><code>{problem.solution}</code></pre>
+        </div>
+      )}
+
+      <div className="editor-section">
+        <div className="editor-toolbar">
+          <span className="section-label">代码编辑器</span>
+          <div className="lang-tabs">
+            {LANG_OPTS.map(l => (
               <button
-                key={d}
-                className={`filter-btn ${filter === d ? 'active' : ''} ${d !== 'All' ? DIFF_COLOR[d as Difficulty] : ''}`}
-                onClick={() => setFilter(d)}
-              >
-                {d === 'All' ? '全部' : d}
-              </button>
+                key={l}
+                className={`lang-tab ${lang === l ? 'active' : ''}`}
+                onClick={() => changeLang(l)}
+              >{l}</button>
             ))}
           </div>
         </div>
-        <div className="problem-list">
-          {filtered.map(p => (
-            <button
-              key={p.id}
-              className={`problem-row ${selected.id === p.id ? 'active' : ''}`}
-              onClick={() => selectProblem(p)}
-            >
-              <span className="prob-num">#{p.id}</span>
-              <span className="prob-info">
-                <span className="prob-title">{p.titleZh}</span>
-                <span className="prob-tags">{p.tags.slice(0,2).join(' · ')}</span>
-              </span>
-              <span className={`diff-badge ${DIFF_COLOR[p.difficulty]}`}>{p.difficulty}</span>
-            </button>
-          ))}
-          {filtered.length === 0 && <div className="empty-state">暂无匹配题目</div>}
+        <div className="editor-wrapper">
+          <Editor
+            height="320px"
+            language={MONACO_LANG[lang]}
+            value={code}
+            onChange={v => setCode(v ?? '')}
+            theme="vs-dark"
+            options={{
+              fontSize: 13,
+              fontFamily: "'Space Mono', monospace",
+              minimap: { enabled: false },
+              lineNumbers: 'on',
+              scrollBeyondLastLine: false,
+              wordWrap: 'on',
+              padding: { top: 14, bottom: 14 },
+              renderLineHighlight: 'line',
+              scrollbar: { verticalScrollbarSize: 6, horizontalScrollbarSize: 6 },
+            }}
+          />
         </div>
-      </div>
-
-      {/* Right: detail + editor */}
-      <div className="lc-detail-panel">
-        {/* Problem description */}
-        <div className="detail-header">
-          <div className="detail-title-row">
-            <span className={`diff-badge lg ${DIFF_COLOR[selected.difficulty]}`}>{selected.difficulty}</span>
-            <h1 className="detail-title">#{selected.id} {selected.titleZh}</h1>
-          </div>
-          <div className="tag-list">
-            {selected.tags.map(t => <span key={t} className="tag">{t}</span>)}
-          </div>
-        </div>
-
-        <div className="detail-section">
-          <h3 className="section-label">题目描述</h3>
-          <p className="detail-desc">{selected.description}</p>
-        </div>
-
-        <div className="detail-section">
-          <h3 className="section-label">示例</h3>
-          {selected.examples.map((ex, i) => (
-            <div key={i} className="example-block">
-              <div className="example-line"><span className="ex-key">输入：</span><code>{ex.input}</code></div>
-              <div className="example-line"><span className="ex-key">输出：</span><code>{ex.output}</code></div>
-              {ex.explanation && <div className="example-line ex-explain"><span className="ex-key">解释：</span>{ex.explanation}</div>}
-            </div>
-          ))}
-        </div>
-
-        <div className="action-row">
-          <button className="action-btn hint-btn" onClick={() => setShowHint(v => !v)}>
-            {showHint ? '隐藏提示' : '💡 显示提示'}
-          </button>
-          <button className="action-btn solution-btn" onClick={() => setShowSolution(v => !v)}>
-            {showSolution ? '隐藏题解' : '✨ 查看题解'}
-          </button>
-        </div>
-
-        {showHint && (
-          <div className="reveal-block hint-block">
-            <span className="reveal-label">提示</span>
-            <p>{selected.hint}</p>
-          </div>
-        )}
-
-        {showSolution && (
-          <div className="reveal-block solution-block">
-            <span className="reveal-label">参考题解</span>
-            <pre className="code-block"><code>{selected.solution}</code></pre>
-          </div>
-        )}
-
-        {/* Code editor */}
-        <div className="editor-section">
-          <div className="editor-toolbar">
-            <span className="section-label">代码编辑器</span>
-            <div className="lang-tabs">
-              {LANG_OPTS.map(l => (
-                <button
-                  key={l}
-                  className={`lang-tab ${lang === l ? 'active' : ''}`}
-                  onClick={() => changeLang(l)}
-                >{l}</button>
-              ))}
-            </div>
-          </div>
-          <div className="editor-wrapper">
-            <Editor
-              height="320px"
-              language={MONACO_LANG[lang]}
-              value={code}
-              onChange={v => setCode(v ?? '')}
-              theme="vs-dark"
-              options={{
-                fontSize: 13,
-                fontFamily: "'Space Mono', monospace",
-                minimap: { enabled: false },
-                lineNumbers: 'on',
-                scrollBeyondLastLine: false,
-                wordWrap: 'on',
-                padding: { top: 14, bottom: 14 },
-                renderLineHighlight: 'line',
-                scrollbar: { verticalScrollbarSize: 6, horizontalScrollbarSize: 6 },
-              }}
-            />
-          </div>
-          <div className="editor-actions">
-            <button
-              className="judge-btn"
-              onClick={handleJudge}
-              disabled={aiLoading || !code.trim()}
-            >
-              {aiLoading ? (
-                <><span className="btn-spinner" /> 判题中…</>
-              ) : (
-                <><span className="judge-icon">⚡</span> AI 判题</>
-              )}
-            </button>
-            <button
-              className="hint-ai-btn"
-              onClick={handleHint}
-              disabled={hintLoading}
-            >
-              {hintLoading ? (
-                <><span className="btn-spinner-yellow" /> 提示中…</>
-              ) : (
-                <>💡 AI 提示</>
-              )}
-            </button>
-            <button
-              className="reset-btn"
-              onClick={() => { setCode(DEFAULT_CODE[lang]); setAiResult(''); setAiError('') }}
-            >重置代码</button>
-          </div>
-        </div>
-
-        <AiResult result={aiResult} loading={aiLoading} error={aiError} />
-
-        {(hintLoading || aiHint || hintError) && (
-          <div className={`ai-result ${hintLoading ? 'loading' : hintError ? 'error' : 'success hint-style'}`}>
-            {hintLoading && <><span className="ai-spinner" /><span>AI 正在生成提示…</span></>}
-            {hintError && <span>{hintError}</span>}
-            {aiHint && (
-              <>
-                <div className="ai-result-header"><span className="ai-label hint-label-color">AI 提示</span></div>
-                <div className="ai-result-body" dangerouslySetInnerHTML={{ __html: aiHint.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\n/g,'<br/>') }} />
-              </>
+        <div className="editor-actions">
+          <button
+            className="judge-btn"
+            onClick={handleJudge}
+            disabled={aiLoading || !code.trim()}
+          >
+            {aiLoading ? (
+              <><span className="btn-spinner" /> 判题中…</>
+            ) : (
+              <><span className="judge-icon">⚡</span> AI 判题</>
             )}
-          </div>
-        )}
+          </button>
+          <button
+            className="hint-ai-btn"
+            onClick={handleHint}
+            disabled={hintLoading}
+          >
+            {hintLoading ? (
+              <><span className="btn-spinner-yellow" /> 提示中…</>
+            ) : (
+              <>💡 AI 提示</>
+            )}
+          </button>
+          <button
+            className="reset-btn"
+            onClick={() => { setCode(DEFAULT_CODE[lang]); setAiResult(''); setAiError('') }}
+          >重置代码</button>
+        </div>
       </div>
+
+      <AiResult result={aiResult} loading={aiLoading} error={aiError} />
+
+      {(hintLoading || aiHint || hintError) && (
+        <div className={`ai-result ${hintLoading ? 'loading' : hintError ? 'error' : 'success hint-style'}`}>
+          {hintLoading && <><span className="ai-spinner" /><span>AI 正在生成提示…</span></>}
+          {hintError && <span>{hintError}</span>}
+          {aiHint && (
+            <>
+              <div className="ai-result-header"><span className="ai-label hint-label-color">AI 提示</span></div>
+              <div className="ai-result-body" dangerouslySetInnerHTML={{ __html: aiHint.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\n/g,'<br/>') }} />
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }

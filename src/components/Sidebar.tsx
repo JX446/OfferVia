@@ -1,86 +1,123 @@
 import type { Tab } from '../App'
+import { problems } from '../data/leetcode'
+import { baguQuestions } from '../data/bagu'
+import { brainTeasers } from '../data/brainTeasers'
 import './Sidebar.css'
 
-const NAV = [
+interface NavItem {
+  id: Tab
+  label: string
+  icon: JSX.Element
+  children: { id: number; label: string; tag?: string; tone?: string }[]
+}
+
+const DIFF_TONE: Record<string, string> = {
+  Easy: 'tone-easy',
+  Medium: 'tone-medium',
+  Hard: 'tone-hard',
+  junior: 'tone-easy',
+  mid: 'tone-medium',
+  senior: 'tone-hard',
+  easy: 'tone-easy',
+  medium: 'tone-medium',
+  hard: 'tone-hard',
+}
+
+const NAV: NavItem[] = [
   {
-    id: 'leetcode' as Tab,
+    id: 'leetcode',
+    label: 'LeetCode',
     icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
       </svg>
     ),
-    label: 'LeetCode',
-    sub: '算法题库',
+    children: problems.map(p => ({
+      id: p.id,
+      label: `#${p.id} ${p.titleZh}`,
+      tone: DIFF_TONE[p.difficulty],
+    })),
   },
   {
-    id: 'bagu' as Tab,
+    id: 'bagu',
+    label: 'LLM 八股',
     icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
       </svg>
     ),
-    label: 'LLM 八股',
-    sub: '技术面试题',
+    children: baguQuestions.map(q => ({
+      id: q.id,
+      label: q.question.length > 22 ? `${q.question.slice(0, 22)}…` : q.question,
+      tone: DIFF_TONE[q.difficulty],
+    })),
   },
   {
-    id: 'brainteaser' as Tab,
+    id: 'brainteaser',
+    label: '智力题',
     icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
       </svg>
     ),
-    label: '智力题',
-    sub: '逻辑推理',
+    children: brainTeasers.map(q => ({
+      id: q.id,
+      label: q.question.length > 22 ? `${q.question.slice(0, 22)}…` : q.question,
+      tone: DIFF_TONE[q.difficulty],
+    })),
   },
 ]
 
 interface Props {
   activeTab: Tab
+  selectedId: number
   onTabChange: (t: Tab) => void
+  onSelect: (id: number) => void
   onSettings: () => void
 }
 
-export default function Sidebar({ activeTab, onTabChange, onSettings }: Props) {
+export default function Sidebar({ activeTab, selectedId, onTabChange, onSelect, onSettings }: Props) {
   return (
     <aside className="sidebar">
-      <div className="sidebar-brand">
-        <span className="brand-logo">OV</span>
-        <div>
-          <div className="brand-name">OfferVia</div>
-          <div className="brand-sub">面试助手</div>
-        </div>
-      </div>
-
       <nav className="sidebar-nav">
-        {NAV.map((item) => (
-          <button
-            key={item.id}
-            className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-            onClick={() => onTabChange(item.id)}
-          >
-            <span className="nav-icon">{item.icon}</span>
-            <span className="nav-text">
-              <span className="nav-label">{item.label}</span>
-              <span className="nav-sub">{item.sub}</span>
-            </span>
-            {activeTab === item.id && <span className="nav-indicator" />}
-          </button>
-        ))}
+        {NAV.map(item => {
+          const expanded = activeTab === item.id
+          return (
+            <div key={item.id} className="nav-group">
+              <button
+                className={`nav-item ${expanded ? 'active' : ''}`}
+                onClick={() => onTabChange(item.id)}
+              >
+                <span className="nav-icon">{item.icon}</span>
+                <span className="nav-label">{item.label}</span>
+                <span className={`nav-caret ${expanded ? 'open' : ''}`}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </button>
+
+              {expanded && (
+                <div className="nav-children">
+                  {item.children.map(child => (
+                    <button
+                      key={child.id}
+                      className={`nav-child ${selectedId === child.id ? 'active' : ''}`}
+                      onClick={() => onSelect(child.id)}
+                      title={child.label}
+                    >
+                      <span className={`child-dot ${child.tone ?? ''}`} />
+                      <span className="child-label">{child.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
       </nav>
 
       <div className="sidebar-footer">
-        <div className="stat-row">
-          <span className="stat-label">算法题</span>
-          <span className="stat-val">8</span>
-        </div>
-        <div className="stat-row">
-          <span className="stat-label">八股题</span>
-          <span className="stat-val">8</span>
-        </div>
-        <div className="stat-row">
-          <span className="stat-label">智力题</span>
-          <span className="stat-val">8</span>
-        </div>
         <button className="settings-btn" onClick={onSettings}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3"/>
