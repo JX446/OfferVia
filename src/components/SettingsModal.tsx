@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { getConfig, saveConfig, getDefaultBaseUrl, getDefaultModel } from '../services/config'
 import type { AiConfig, Provider } from '../services/config'
 import { fetchModels } from '../services/models'
@@ -34,6 +34,15 @@ export default function SettingsModal({ onClose }: Props) {
   const [modelsLoading, setModelsLoading] = useState(false)
   const [modelsError, setModelsError] = useState('')
   const [modelQuery, setModelQuery] = useState('')
+  const pressedOnOverlay = useRef(false)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
 
   const presetModels = cfg.provider === 'anthropic' ? ANTHROPIC_MODELS : OPENAI_MODELS
   const sourceModels = models ?? presetModels
@@ -80,8 +89,17 @@ export default function SettingsModal({ onClose }: Props) {
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" onClick={e => e.stopPropagation()}>
+    <div
+      className="modal-overlay"
+      onMouseDown={e => {
+        pressedOnOverlay.current = e.target === e.currentTarget
+      }}
+      onMouseUp={e => {
+        if (pressedOnOverlay.current && e.target === e.currentTarget) onClose()
+        pressedOnOverlay.current = false
+      }}
+    >
+      <div className="modal-box">
         <div className="modal-header">
           <h2 className="modal-title">AI 接入设置</h2>
           <button className="modal-close" onClick={onClose} aria-label="关闭">
