@@ -48,7 +48,8 @@
       {
         "provider": "github",
         "owner": "JX446",
-        "repo": "OfferVia"
+        "repo": "OfferVia",
+        "releaseType": "release"
       }
     ]
   },
