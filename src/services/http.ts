@@ -18,9 +18,17 @@ interface BridgeResult {
   error?: string
 }
 
+interface SaveResult {
+  ok: boolean
+  path?: string
+  canceled?: boolean
+  error?: string
+}
+
 interface Bridge {
   request: (opts: HttpOptions) => Promise<BridgeResult>
   setNativeTheme?: (theme: string) => void
+  saveFile?: (payload: { defaultName?: string; content: string }) => Promise<SaveResult>
 }
 
 declare global {

@@ -59,6 +59,34 @@
 .import-textarea:focus { border-color: var(--accent); }
 .import-textarea::placeholder { color: var(--text-3); }
 
+.backup-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.backup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--bg-3);
+  border: 1px solid var(--border-2);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.backup-btn:hover { color: var(--accent); border-color: var(--accent-line); background: var(--accent-tint); }
+
+.backup-ok {
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
+  word-break: break-all;
+}
+
 .custom-manage {
   display: flex;
   align-items: center;

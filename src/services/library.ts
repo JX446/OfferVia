@@ -226,3 +226,99 @@ export function removeCustomItem(tab: Tab, id: number) {
 export function clearCustomLibrary() {
   writeCustom({ ...EMPTY })
 }
+
+export interface LibraryBackup {
+  app: 'OfferVia'
+  version: 1
+  exportedAt: string
+  library: CustomStore
+}
+
+export function buildBackup(): string {
+  const payload: LibraryBackup = {
+    app: 'OfferVia',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    library: readCustom(),
+  }
+  return JSON.stringify(payload, null, 2)
+}
+
+function backupName(tab: Tab, item: Record<string, unknown>): string {
+  const raw = tab === 'leetcode' || tab === 'llmcode' ? (item.titleZh ?? item.title) : item.question
+  return typeof raw === 'string' ? raw.trim().toLowerCase().replace(/\s+/g, '') : ''
+}
+
+export interface ImportBackupResult {
+  added: number
+  skipped: number
+}
+
+/** Accepts either a full backup envelope or a bare custom-library object. */
+export function importBackup(json: string): ImportBackupResult {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    throw new Error('文件不是合法的 JSON')
+  }
+
+  const obj = (parsed ?? {}) as Record<string, unknown>
+  const source = (obj.library ?? obj) as Partial<Record<keyof CustomStore, unknown>>
+  if (!source || typeof source !== 'object') {
+    throw new Error('文件内容不是题库备份格式')
+  }
+
+  const toList = (v: unknown): unknown[] =>
+    Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []
+
+  const incoming = {
+    leetcode: toList(source.leetcode),
+    llmcode: toList(source.llmcode),
+    bagu: toList(source.bagu),
+    brainteaser: toList(source.brainteaser),
+  }
+
+  const totalIncoming = incoming.leetcode.length + incoming.llmcode.length
+    + incoming.bagu.length + incoming.brainteaser.length
+  if (totalIncoming === 0) throw new Error('备份文件里没有任何题目')
+
+  const custom = readCustom()
+  const existing = {
+    leetcode: new Set(custom.leetcode.map(p => backupName('leetcode', p as unknown as Record<string, unknown>))),
+    llmcode: new Set(custom.llmcode.map(p => backupName('llmcode', p as unknown as Record<string, unknown>))),
+    bagu: new Set(custom.bagu.map(q => backupName('bagu', q as unknown as Record<string, unknown>))),
+    brainteaser: new Set(custom.brainteaser.map(q => backupName('brainteaser', q as unknown as Record<string, unknown>))),
+  }
+
+  let added = 0
+  let skipped = 0
+
+  const merge = <T extends { id: number }>(
+    tab: Tab,
+    items: unknown[],
+    current: T[],
+    normalize: (raw: unknown) => Omit<T, 'id'>,
+  ): T[] => {
+    const out = [...current]
+    let next = nextId(out.map(x => x.id))
+    for (const raw of items) {
+      const name = backupName(tab, raw as Record<string, unknown>)
+      if (name && existing[tab].has(name)) { skipped++; continue }
+      out.push({ ...normalize(raw), id: next++ } as T)
+      if (name) existing[tab].add(name)
+      added++
+    }
+    return out
+  }
+
+  const nextStore: CustomStore = {
+    leetcode: merge<LeetCodeProblem>('leetcode', incoming.leetcode, custom.leetcode, normalizeLeetCode),
+    llmcode: merge<LeetCodeProblem>('llmcode', incoming.llmcode, custom.llmcode, normalizeLeetCode),
+    bagu: merge<BaguQuestion>('bagu', incoming.bagu, custom.bagu, normalizeBagu),
+    brainteaser: merge<BrainTeaser>('brainteaser', incoming.brainteaser, custom.brainteaser, normalizeBrainTeaser),
+  }
+
+  writeCustom(nextStore)
+  return { added, skipped }
+}

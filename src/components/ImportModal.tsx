@@ -9,6 +9,8 @@ import {
   subscribeLibrary,
   getLibrarySnapshot,
   isCustomId,
+  buildBackup,
+  importBackup,
 } from '../services/library'
 import './ImportModal.css'
 
@@ -24,7 +26,7 @@ const GROUPS: { id: Tab; label: string }[] = [
   { id: 'brainteaser', label: '智力题' },
 ]
 
-type Mode = 'document' | 'prompt'
+type Mode = 'document' | 'prompt' | 'backup'
 
 function titleOf(tab: Tab, item: unknown): string {
   const o = item as Record<string, unknown>
@@ -40,6 +42,8 @@ export default function ImportModal({ onClose, onImported }: Props) {
   const [parsing, setParsing] = useState(false)
   const [error, setError] = useState('')
   const [parsed, setParsed] = useState<ParsedLibrary | null>(null)
+  const [backupMessage, setBackupMessage] = useState('')
+  const [backupError, setBackupError] = useState('')
   const pressedOnOverlay = useRef(false)
 
   useEffect(() => {
@@ -84,6 +88,53 @@ export default function ImportModal({ onClose, onImported }: Props) {
     setMode(next)
     setParsed(null)
     setError('')
+    setBackupMessage('')
+    setBackupError('')
+  }
+
+  async function handleExport() {
+    const content = buildBackup()
+    const defaultName = `offervia-library-${new Date().toISOString().slice(0, 10)}.json`
+    setBackupMessage('')
+    setBackupError('')
+
+    const bridge = typeof window !== 'undefined' ? window.offerviaBridge : undefined
+    if (bridge?.saveFile) {
+      const result = await bridge.saveFile({ defaultName, content })
+      if (result.canceled) return
+      if (result.ok) setBackupMessage(`已导出到 ${result.path}`)
+      else setBackupError(result.error ?? '导出失败')
+      return
+    }
+
+    // Browser fallback: trigger a normal download.
+    const blob = new Blob([content], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = defaultName
+    a.click()
+    URL.revokeObjectURL(url)
+    setBackupMessage('已开始下载备份文件')
+  }
+
+  function handleBackupFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setBackupMessage('')
+    setBackupError('')
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const result = importBackup(String(reader.result ?? ''))
+        setBackupMessage(`导入完成：新增 ${result.added} 道，跳过重复 ${result.skipped} 道`)
+      } catch (err) {
+        setBackupError((err as Error).message)
+      }
+    }
+    reader.onerror = () => setBackupError('文件读取失败')
+    reader.readAsText(file)
+    e.target.value = ''
   }
 
   async function handleParse() {
@@ -149,9 +200,38 @@ export default function ImportModal({ onClose, onImported }: Props) {
               className={`import-tab ${mode === 'prompt' ? 'active' : ''}`}
               onClick={() => switchMode('prompt')}
             >用一句话生成</button>
+            <button
+              className={`import-tab ${mode === 'backup' ? 'active' : ''}`}
+              onClick={() => switchMode('backup')}
+            >备份与恢复</button>
           </div>
 
-          {mode === 'document' ? (
+          {mode === 'backup' ? (
+            <div className="setting-group">
+              <label className="setting-label">题库备份</label>
+              <div className="backup-row">
+                <button className="backup-btn" onClick={handleExport}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                  </svg>
+                  导出为 JSON
+                </button>
+                <label className="backup-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                  导入备份文件
+                  <input type="file" accept=".json,application/json" onChange={handleBackupFile} hidden />
+                </label>
+              </div>
+              <p className="setting-desc">
+                导出当前 {customCount} 道自定义题目为 JSON 文件，导入时会合并到现有题库，
+                内容相同的题目自动跳过。
+              </p>
+              {backupMessage && <div className="backup-ok">{backupMessage}</div>}
+              {backupError && <div className="import-error">{backupError}</div>}
+            </div>
+          ) : mode === 'document' ? (
             <div className="setting-group">
               <label className="setting-label">文档内容</label>
               <div className="file-row">
@@ -235,13 +315,19 @@ export default function ImportModal({ onClose, onImported }: Props) {
           )}
 
           <div className="modal-actions">
-            <button className="modal-cancel" onClick={onClose}>取消</button>
-            {parsed ? (
-              <button className="modal-save" onClick={handleImport}>导入 {total} 道题</button>
+            {mode === 'backup' ? (
+              <button className="modal-save" onClick={onClose}>完成</button>
             ) : (
-              <button className="modal-save" onClick={handleParse} disabled={parsing}>
-                {parsing ? (mode === 'document' ? '解析中…' : '生成中…') : (mode === 'document' ? 'AI 解析' : 'AI 生成')}
-              </button>
+              <>
+                <button className="modal-cancel" onClick={onClose}>取消</button>
+                {parsed ? (
+                  <button className="modal-save" onClick={handleImport}>导入 {total} 道题</button>
+                ) : (
+                  <button className="modal-save" onClick={handleParse} disabled={parsing}>
+                    {parsing ? (mode === 'document' ? '解析中…' : '生成中…') : (mode === 'document' ? 'AI 解析' : 'AI 生成')}
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>

@@ -1,4 +1,5 @@
-const { app, BrowserWindow, Menu, ipcMain, nativeTheme, net } = require('electron')
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net } = require('electron')
+const fs = require('fs')
 const path = require('path')
 
 Menu.setApplicationMenu(null)
@@ -58,6 +59,22 @@ ipcMain.handle('offervia:request', async (_event, payload) => {
 
 ipcMain.on('offervia:theme', (_event, theme) => {
   nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark'
+})
+
+ipcMain.handle('offervia:save-file', async (_event, payload) => {
+  const { defaultName = 'offervia-backup.json', content = '' } = payload ?? {}
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    title: '导出题库',
+    defaultPath: defaultName,
+    filters: [{ name: 'JSON', extensions: ['json'] }],
+  })
+  if (canceled || !filePath) return { ok: false, canceled: true }
+  try {
+    fs.writeFileSync(filePath, content, 'utf8')
+    return { ok: true, path: filePath }
+  } catch (err) {
+    return { ok: false, error: err.message }
+  }
 })
 
 function createWindow() {
