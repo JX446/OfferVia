@@ -1,0 +1,5 @@
+const { contextBridge, ipcRenderer } = require('electron')
+
+contextBridge.exposeInMainWorld('offerviaBridge', {
+  request: (payload) => ipcRenderer.invoke('offervia:request', payload),
+})

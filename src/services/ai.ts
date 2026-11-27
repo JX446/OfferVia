@@ -1,5 +1,6 @@
 import { getConfig, buildUrl } from './config'
 import type { AiConfig } from './config'
+import { httpRequest, describeHttpError, parseJson } from './http'
 
 export interface AiMessage {
   role: 'user' | 'assistant'
@@ -10,16 +11,15 @@ async function callAI(messages: AiMessage[], systemPrompt: string): Promise<stri
   const cfg = getConfig()
   if (!cfg.apiKey) throw new Error('请先在设置中填写 API Key')
 
-  if (cfg.provider === 'anthropic') {
-    return callAnthropic(cfg, messages, systemPrompt)
-  } else {
-    return callOpenAI(cfg, messages, systemPrompt)
-  }
+  return cfg.provider === 'anthropic'
+    ? callAnthropic(cfg, messages, systemPrompt)
+    : callOpenAI(cfg, messages, systemPrompt)
 }
 
 async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: string): Promise<string> {
   const url = buildUrl(cfg.baseUrl, '/v1/messages')
-  const res = await fetch(url, {
+  const res = await httpRequest({
+    url,
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -34,21 +34,21 @@ async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: strin
       messages,
     }),
   })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { error?: { message?: string } }
-    throw new Error(err.error?.message ?? `HTTP ${res.status}`)
-  }
-  const data = await res.json() as { content: { type: string; text: string }[] }
+
+  if (!res.ok) throw new Error(describeHttpError(res.status, res.text))
+
+  const data = parseJson<{ content: { type: string; text: string }[] }>(res.text)
   return data.content.find(b => b.type === 'text')?.text ?? ''
 }
 
 async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string): Promise<string> {
   const url = buildUrl(cfg.baseUrl, '/v1/chat/completions')
-  const res = await fetch(url, {
+  const res = await httpRequest({
+    url,
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${cfg.apiKey}`,
+      Authorization: `Bearer ${cfg.apiKey}`,
     },
     body: JSON.stringify({
       model: cfg.model,
@@ -59,11 +59,10 @@ async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string):
       ],
     }),
   })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { error?: { message?: string } }
-    throw new Error(err.error?.message ?? `HTTP ${res.status}`)
-  }
-  const data = await res.json() as { choices: { message: { content: string } }[] }
+
+  if (!res.ok) throw new Error(describeHttpError(res.status, res.text))
+
+  const data = parseJson<{ choices: { message: { content: string } }[] }>(res.text)
   return data.choices[0]?.message?.content ?? ''
 }
 

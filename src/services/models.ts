@@ -1,9 +1,15 @@
 import { buildUrl } from './config'
 import type { AiConfig } from './config'
+import { httpRequest, describeHttpError, parseJson } from './http'
 
 interface RawModel {
   id?: string
   name?: string
+}
+
+interface ModelListPayload {
+  data?: unknown[]
+  models?: unknown[]
 }
 
 export async function fetchModels(cfg: AiConfig): Promise<string[]> {
@@ -19,27 +25,13 @@ export async function fetchModels(cfg: AiConfig): Promise<string[]> {
       }
     : { Authorization: `Bearer ${cfg.apiKey}` }
 
-  const res = await fetch(url, { headers })
+  const res = await httpRequest({ url, headers })
+  if (!res.ok) throw new Error(describeHttpError(res.status, res.text))
 
-  if (!res.ok) {
-    const body = await res.text().catch(() => '')
-    let message = `HTTP ${res.status}`
-    try {
-      const parsed = JSON.parse(body) as { error?: { message?: string } | string; message?: string }
-      const err = parsed.error
-      message = (typeof err === 'string' ? err : err?.message) ?? parsed.message ?? message
-    } catch {
-      if (body) message += ` — ${body.slice(0, 120)}`
-    }
-    throw new Error(message)
-  }
-
-  const payload = await res.json() as unknown
+  const payload = parseJson<unknown>(res.text)
   const list: unknown[] = Array.isArray(payload)
     ? payload
-    : ((payload as { data?: unknown[]; models?: unknown[] }).data
-        ?? (payload as { models?: unknown[] }).models
-        ?? [])
+    : ((payload as ModelListPayload).data ?? (payload as ModelListPayload).models ?? [])
 
   const ids = list
     .map((m) => (typeof m === 'string' ? m : (m as RawModel)?.id ?? (m as RawModel)?.name))
@@ -47,6 +39,6 @@ export async function fetchModels(cfg: AiConfig): Promise<string[]> {
 
   const unique = Array.from(new Set(ids)).sort((a, b) => a.localeCompare(b))
 
-  if (unique.length === 0) throw new Error('接口未返回任何模型')
+  if (unique.length === 0) throw new Error('接口返回的模型列表为空')
   return unique
 }

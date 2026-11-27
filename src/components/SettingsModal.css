@@ -51,6 +51,16 @@
 
 .setting-group { display: flex; flex-direction: column; gap: 8px; }
 
+.env-warning {
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: rgba(255,204,92,0.06);
+  border: 1px solid rgba(255,204,92,0.22);
+  color: var(--accent-4);
+}
+
 .setting-label { font-size: 13px; font-weight: 600; color: var(--text); }
 
 .setting-desc { font-size: 12px; color: var(--text-3); line-height: 1.6; }

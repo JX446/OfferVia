@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { getConfig, saveConfig, getDefaultBaseUrl, getDefaultModel } from '../services/config'
 import type { AiConfig, Provider } from '../services/config'
 import { fetchModels } from '../services/models'
+import { isDesktop } from '../services/http'
 import './SettingsModal.css'
 
 interface Props {
@@ -110,6 +111,12 @@ export default function SettingsModal({ onClose }: Props) {
         </div>
 
         <div className="modal-body">
+          {!isDesktop() && (
+            <div className="env-warning">
+              当前是浏览器环境，受跨域（CORS）限制，部分接口无法直接访问。建议使用桌面客户端。
+            </div>
+          )}
+
           <div className="setting-group">
             <label className="setting-label">API 提供商</label>
             <div className="provider-tabs">

@@ -1,5 +1,57 @@
-const { app, BrowserWindow } = require('electron')
+const { app, BrowserWindow, ipcMain, net } = require('electron')
 const path = require('path')
+
+const REQUEST_TIMEOUT_MS = 120000
+
+ipcMain.handle('offervia:request', async (_event, payload) => {
+  const { url, method = 'GET', headers = {}, body } = payload ?? {}
+
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+    return { ok: false, status: 0, error: `无效的请求地址：${url}` }
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+
+  try {
+    const res = await net.fetch(url, {
+      method,
+      headers,
+      body,
+      signal: controller.signal,
+    })
+    const text = await res.text()
+    return { ok: res.ok, status: res.status, body: text }
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      return { ok: false, status: 0, error: `请求超时（${REQUEST_TIMEOUT_MS / 1000} 秒）` }
+    }
+
+    const raw = String(err?.message ?? err)
+    const code = /(ERR_[A-Z_]+)/.exec(raw)?.[1] ?? err?.cause?.code ?? err?.code ?? ''
+
+    const hints = {
+      ERR_NAME_NOT_RESOLVED: '域名无法解析，请检查 Base URL 拼写或网络连接',
+      ERR_CONNECTION_REFUSED: '连接被拒绝，请检查 Base URL 和端口',
+      ERR_CONNECTION_TIMED_OUT: '连接超时，可能需要配置代理',
+      ERR_TIMED_OUT: '连接超时，可能需要配置代理',
+      ERR_INTERNET_DISCONNECTED: '本机网络未连接',
+      ERR_PROXY_CONNECTION_FAILED: '代理连接失败，请检查系统代理设置',
+      ERR_TUNNEL_CONNECTION_FAILED: '代理隧道建立失败，请检查系统代理设置',
+      ERR_CERT_AUTHORITY_INVALID: 'TLS 证书不受信任',
+      ERR_CERT_DATE_INVALID: 'TLS 证书已过期或未生效',
+      ERR_SSL_PROTOCOL_ERROR: 'TLS 握手失败',
+      ENOTFOUND: '域名无法解析，请检查 Base URL 拼写或网络连接',
+      ECONNREFUSED: '连接被拒绝，请检查 Base URL 和端口',
+      ETIMEDOUT: '连接超时，可能需要配置代理',
+    }
+
+    const hint = hints[code]
+    return { ok: false, status: 0, error: hint ? `${hint}（${code}）` : raw }
+  } finally {
+    clearTimeout(timer)
+  }
+})
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -9,6 +61,7 @@ function createWindow() {
     minHeight: 600,
     title: 'OfferVia — 面试助手',
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
     },
