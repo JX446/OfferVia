@@ -56,6 +56,10 @@ ipcMain.handle('offervia:request', async (_event, payload) => {
   }
 })
 
+ipcMain.on('offervia:theme', (_event, theme) => {
+  nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark'
+})
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,

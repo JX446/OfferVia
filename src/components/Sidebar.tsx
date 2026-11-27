@@ -1,4 +1,5 @@
 import type { Tab } from '../App'
+import type { Theme } from '../theme'
 import { problems } from '../data/leetcode'
 import { baguQuestions } from '../data/bagu'
 import { brainTeasers } from '../data/brainTeasers'
@@ -71,12 +72,22 @@ const NAV: NavItem[] = [
 interface Props {
   activeTab: Tab
   selectedId: number
+  theme: Theme
   onTabChange: (t: Tab) => void
   onSelect: (id: number) => void
+  onToggleTheme: () => void
   onSettings: () => void
 }
 
-export default function Sidebar({ activeTab, selectedId, onTabChange, onSelect, onSettings }: Props) {
+export default function Sidebar({
+  activeTab,
+  selectedId,
+  theme,
+  onTabChange,
+  onSelect,
+  onToggleTheme,
+  onSettings,
+}: Props) {
   return (
     <aside className="sidebar">
       <nav className="sidebar-nav">
@@ -118,6 +129,19 @@ export default function Sidebar({ activeTab, selectedId, onTabChange, onSelect, 
       </nav>
 
       <div className="sidebar-footer">
+        <button className="settings-btn" onClick={onToggleTheme}>
+          {theme === 'dark' ? (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          )}
+          {theme === 'dark' ? '浅色模式' : '深色模式'}
+        </button>
         <button className="settings-btn" onClick={onSettings}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3"/>

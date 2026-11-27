@@ -20,6 +20,7 @@ interface BridgeResult {
 
 interface Bridge {
   request: (opts: HttpOptions) => Promise<BridgeResult>
+  setNativeTheme?: (theme: string) => void
 }
 
 declare global {

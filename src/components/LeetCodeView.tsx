@@ -3,6 +3,7 @@ import Editor from '@monaco-editor/react'
 import { problems } from '../data/leetcode'
 import type { Difficulty } from '../data/leetcode'
 import { judgeCode, hintForProblem } from '../services/ai'
+import type { Theme } from '../theme'
 import './LeetCodeView.css'
 
 const DIFF_COLOR: Record<Difficulty, string> = {
@@ -54,11 +55,17 @@ function AiResult({ result, loading, error }: { result: string; loading: boolean
   )
 }
 
-interface Props {
-  problemId: number
+const MONACO_THEMES: Record<Theme, string> = {
+  dark: 'offervia-dark',
+  light: 'offervia-light',
 }
 
-export default function LeetCodeView({ problemId }: Props) {
+interface Props {
+  problemId: number
+  theme: Theme
+}
+
+export default function LeetCodeView({ problemId, theme }: Props) {
   const problem = problems.find(p => p.id === problemId) ?? problems[0]
 
   const [showSolution, setShowSolution] = useState(false)
@@ -187,7 +194,21 @@ export default function LeetCodeView({ problemId }: Props) {
             language={MONACO_LANG[lang]}
             value={code}
             onChange={v => setCode(v ?? '')}
-            theme="vs-dark"
+            theme={MONACO_THEMES[theme]}
+            beforeMount={monaco => {
+              monaco.editor.defineTheme('offervia-dark', {
+                base: 'vs-dark',
+                inherit: true,
+                rules: [],
+                colors: { 'editor.background': '#1a1d24' },
+              })
+              monaco.editor.defineTheme('offervia-light', {
+                base: 'vs',
+                inherit: true,
+                rules: [],
+                colors: { 'editor.background': '#f7f8fa' },
+              })
+            }}
             options={{
               fontSize: 13,
               fontFamily: "'Space Mono', monospace",
