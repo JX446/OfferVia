@@ -4,6 +4,7 @@ import type { Monaco } from '@monaco-editor/react'
 import type { Difficulty, LeetCodeProblem } from '../data/leetcode'
 import type { Tab } from '../App'
 import { judgeCode, hintForProblem } from '../services/ai'
+import { isCustomId } from '../services/library'
 import { subscribeProgress, getProgressSnapshot, togglePassed, markPracticed } from '../services/progress'
 import type { Theme } from '../theme'
 import { renderMarkdown } from '../utils/markdown'
@@ -152,7 +153,10 @@ export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeS
       <div className="detail-header">
         <div className="detail-title-row">
           <span className={`diff-badge lg ${DIFF_COLOR[problem.difficulty]}`}>{problem.difficulty}</span>
-          <h1 className="detail-title">#{problem.id} {problem.titleZh}</h1>
+          <h1 className="detail-title">
+            {isCustomId(problem.id) ? problem.titleZh : `#${problem.id} ${problem.titleZh}`}
+          </h1>
+          {isCustomId(problem.id) && <span className="custom-badge">自定义</span>}
         </div>
         <div className="tag-list">
           {problem.tags.map(t => <span key={t} className="tag">{t}</span>)}

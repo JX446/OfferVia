@@ -40,6 +40,29 @@
 .import-textarea:focus { border-color: var(--accent); }
 .import-textarea::placeholder { color: var(--text-3); }
 
+.custom-manage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-3);
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+}
+
+.custom-clear {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: none;
+  border: 1px solid var(--danger-line);
+  color: var(--accent-2);
+}
+.custom-clear:hover { background: var(--danger-tint); }
+
 .import-error {
   font-size: 12px;
   line-height: 1.6;

@@ -1,5 +1,6 @@
 import type { Tab } from '../App'
 import type { Theme } from '../theme'
+import { isCustomId } from '../services/library'
 import type { Library } from '../services/library'
 import type { ProgressStatus } from '../services/progress'
 import './Sidebar.css'
@@ -69,7 +70,7 @@ export default function Sidebar({
       ),
       children: library.leetcode.map(p => ({
         id: p.id,
-        label: `#${p.id} ${p.titleZh}`,
+        label: isCustomId(p.id) ? p.titleZh : `#${p.id} ${p.titleZh}`,
         tone: DIFF_TONE[p.difficulty],
         status: statusOf('leetcode', p.id),
       })),

@@ -1,9 +1,15 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Tab } from '../App'
 import { parseDocument } from '../services/ai'
 import type { ParsedLibrary } from '../services/ai'
-import { importItems } from '../services/library'
+import {
+  importItems,
+  clearCustomLibrary,
+  subscribeLibrary,
+  getLibrarySnapshot,
+  isCustomId,
+} from '../services/library'
 import './ImportModal.css'
 
 interface Props {
@@ -42,6 +48,12 @@ export default function ImportModal({ onClose, onImported }: Props) {
     () => (parsed ? parsed.leetcode.length + parsed.llmcode.length + parsed.bagu.length + parsed.brainteaser.length : 0),
     [parsed],
   )
+
+  const library = useSyncExternalStore(subscribeLibrary, getLibrarySnapshot)
+  const customCount = useMemo(() => {
+    const lists = [library.leetcode, library.llmcode, library.bagu, library.brainteaser]
+    return lists.reduce((n, list) => n + list.filter(item => isCustomId(item.id)).length, 0)
+  }, [library])
 
   function handleFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -154,6 +166,21 @@ export default function ImportModal({ onClose, onImported }: Props) {
                   )
                 })}
               </div>
+            </div>
+          )}
+
+          {customCount > 0 && (
+            <div className="custom-manage">
+              <span>当前已有 {customCount} 道自定义题目</span>
+              <button
+                className="custom-clear"
+                onClick={() => {
+                  if (window.confirm(`确定删除全部 ${customCount} 道自定义题目吗？此操作不可撤销。`)) {
+                    clearCustomLibrary()
+                    setParsed(null)
+                  }
+                }}
+              >全部清空</button>
             </div>
           )}
 
