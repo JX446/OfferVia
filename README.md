@@ -74,19 +74,56 @@ npm run build
 
 ---
 
+## 打包成桌面应用（Windows exe）
+
+无需每次用 npm 启动，可打包为独立 exe，双击即可运行。
+
+```bash
+# 开发模式（Electron 窗口 + Vite 热更新）
+npm run electron:dev
+
+# 打包 exe
+npm run electron:build
+```
+
+**国内网络说明：** 首次打包需下载 Electron 二进制和 NSIS 工具，如遇超时请先设置镜像：
+
+```bash
+export ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/"
+export ELECTRON_BUILDER_BINARIES_MIRROR="https://npmmirror.com/mirrors/electron-builder-binaries/"
+npm run electron:build
+```
+
+**产物位置（`release/`，已加入 .gitignore）：**
+
+| 文件 | 说明 |
+|------|------|
+| `release/OfferVia Setup 0.1.0.exe` | 安装程序（约 117MB），可选安装目录、创建桌面快捷方式 |
+| `release/win-unpacked/OfferVia.exe` | 免安装版（约 239MB），可直接运行 |
+
+打包后的应用内置 Chromium 和 Node.js，目标机器无需安装任何运行时。
+
+**自定义图标：** 准备一个 256×256 的 `icon.ico` 放到 `public/`，然后在 `package.json` 的 `build.win` 中加入 `"icon": "public/icon.ico"`。
+
+---
+
 ## 技术栈
 
 - **框架**：React 18 + TypeScript + Vite
+- **桌面端**：Electron 45 + electron-builder（打包 Windows exe）
 - **编辑器**：Monaco Editor（VS Code 同款内核）
 - **样式**：纯 CSS，CSS 变量主题系统，深色风格
 - **字体**：Space Mono（代码/标题）+ DM Sans（正文）
-- **AI**：Anthropic Messages API / OpenAI Chat Completions API（直接从浏览器调用）
+- **AI**：Anthropic Messages API / OpenAI Chat Completions API（直接从客户端调用）
 
 ---
 
 ## 目录结构
 
 ```
+electron/
+└── main.cjs                 # Electron 主进程（窗口创建、加载页面）
+
 src/
 ├── components/
 │   ├── Sidebar.tsx          # 左侧导航
@@ -101,6 +138,9 @@ src/
 └── services/
     ├── ai.ts                # AI 调用（判题/评价/提示）
     └── config.ts            # API 配置存储
+
+release/                     # 打包产物（git 忽略）
+dist/                        # 前端构建产物（git 忽略）
 ```
 
 ---
