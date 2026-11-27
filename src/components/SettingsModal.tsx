@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { getConfig, saveConfig, getDefaultBaseUrl, getDefaultModel } from '../services/config'
 import type { AiConfig, Provider } from '../services/config'
 import { fetchModels } from '../services/models'
+import { detectProvider } from '../services/detect'
 import { isDesktop } from '../services/http'
 import './SettingsModal.css'
 
@@ -35,6 +36,8 @@ export default function SettingsModal({ onClose }: Props) {
   const [modelsLoading, setModelsLoading] = useState(false)
   const [modelsError, setModelsError] = useState('')
   const [modelQuery, setModelQuery] = useState('')
+  const [detecting, setDetecting] = useState(false)
+  const [detected, setDetected] = useState<Provider | null>(null)
   const pressedOnOverlay = useRef(false)
 
   useEffect(() => {
@@ -54,26 +57,40 @@ export default function SettingsModal({ onClose }: Props) {
     return sourceModels.filter(m => m.toLowerCase().includes(q))
   }, [sourceModels, modelQuery])
 
-  function setProvider(p: Provider) {
-    setCfg(prev => ({
-      ...prev,
-      provider: p,
-      baseUrl: getDefaultBaseUrl(p),
-      model: getDefaultModel(p),
-    }))
-    setModels(null)
-    setModelsError('')
-    setModelQuery('')
-    setCustomModel(false)
+  async function detectAndApply(current: AiConfig): Promise<AiConfig> {
+    if (!current.baseUrl.trim() || !current.apiKey) return current
+
+    setDetecting(true)
+    try {
+      const provider = await detectProvider(current.baseUrl, current.apiKey)
+      if (!provider) return current
+
+      setDetected(provider)
+      if (provider === current.provider) return current
+
+      const otherPresets = provider === 'anthropic' ? OPENAI_MODELS : ANTHROPIC_MODELS
+      const next: AiConfig = {
+        ...current,
+        provider,
+        model: otherPresets.includes(current.model) ? getDefaultModel(provider) : current.model,
+      }
+      setCfg(next)
+      return next
+    } catch {
+      return current
+    } finally {
+      setDetecting(false)
+    }
   }
 
   async function handleFetchModels() {
     setModelsLoading(true)
     setModelsError('')
     try {
-      const list = await fetchModels(cfg)
+      const resolved = await detectAndApply(cfg)
+      const list = await fetchModels(resolved)
       setModels(list)
-      if (!list.includes(cfg.model)) {
+      if (!list.includes(resolved.model)) {
         setCfg(prev => ({ ...prev, model: list[0] }))
       }
     } catch (e) {
@@ -83,8 +100,9 @@ export default function SettingsModal({ onClose }: Props) {
     }
   }
 
-  function handleSave() {
-    saveConfig(cfg)
+  async function handleSave() {
+    const resolved = await detectAndApply(cfg)
+    saveConfig(resolved)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
@@ -118,28 +136,17 @@ export default function SettingsModal({ onClose }: Props) {
           )}
 
           <div className="setting-group">
-            <label className="setting-label">API 提供商</label>
-            <div className="provider-tabs">
-              <button
-                className={`provider-tab ${cfg.provider === 'anthropic' ? 'active' : ''}`}
-                onClick={() => setProvider('anthropic')}
-              >
-                <span className="provider-icon">🤖</span>
-                Anthropic
-              </button>
-              <button
-                className={`provider-tab ${cfg.provider === 'openai' ? 'active' : ''}`}
-                onClick={() => setProvider('openai')}
-              >
-                <span className="provider-icon">✦</span>
-                OpenAI 兼容
-              </button>
+            <label className="setting-label">API 格式</label>
+            <div className={`format-status ${detecting ? 'busy' : detected ? 'ok' : ''}`}>
+              <span className="format-dot" />
+              <span>
+                {detecting
+                  ? '正在识别接口格式…'
+                  : detected
+                    ? `已自动识别为 ${detected === 'anthropic' ? 'Anthropic' : 'OpenAI 兼容'} 格式`
+                    : '填写 Base URL 和 API Key 后，获取模型或保存时自动识别'}
+              </span>
             </div>
-            <p className="setting-desc">
-              {cfg.provider === 'anthropic'
-                ? 'Claude 系列模型，使用 Anthropic 格式 API'
-                : '支持 OpenAI 格式的接口，包括 OpenAI、Azure、各类国产大模型等'}
-            </p>
           </div>
 
           <div className="setting-group">
@@ -180,7 +187,9 @@ export default function SettingsModal({ onClose }: Props) {
                   onClick={handleFetchModels}
                   disabled={modelsLoading}
                 >
-                  {modelsLoading ? <><span className="btn-spinner" /> 获取中…</> : '⟳ 从接口获取'}
+                  {modelsLoading
+                    ? <><span className="btn-spinner" /> {detecting ? '识别中…' : '获取中…'}</>
+                    : '⟳ 从接口获取'}
                 </button>
                 <button
                   className={`custom-model-toggle ${customModel ? 'active' : ''}`}

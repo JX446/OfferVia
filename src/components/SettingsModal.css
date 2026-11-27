@@ -65,31 +65,41 @@
 
 .setting-desc { font-size: 12px; color: var(--text-3); line-height: 1.6; }
 
-/* Provider tabs */
-.provider-tabs { display: flex; gap: 8px; }
-
-.provider-tab {
-  flex: 1;
+/* API format status */
+.format-status {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 0;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 10px 13px;
   border-radius: var(--radius);
-  font-size: 13px;
-  font-weight: 500;
   background: var(--bg-3);
   border: 1px solid var(--border);
-  color: var(--text-2);
-  transition: all 0.15s;
+  color: var(--text-3);
 }
-.provider-tab:hover { color: var(--text); border-color: var(--border-2); }
-.provider-tab.active {
-  background: rgba(79,255,176,0.08);
-  border-color: rgba(79,255,176,0.35);
+.format-status.ok {
   color: var(--accent);
+  background: rgba(79,255,176,0.06);
+  border-color: rgba(79,255,176,0.25);
 }
-.provider-icon { font-size: 15px; }
+.format-status.busy { color: var(--text-2); }
+
+.format-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  flex-shrink: 0;
+}
+.format-status.ok .format-dot {
+  background: var(--accent);
+  box-shadow: 0 0 7px var(--accent);
+}
+.format-status.busy .format-dot {
+  background: var(--accent-4);
+  animation: pulse 1s ease-in-out infinite;
+}
 
 /* Inputs */
 .setting-input {
