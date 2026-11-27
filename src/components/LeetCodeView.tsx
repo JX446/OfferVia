@@ -1,7 +1,7 @@
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import Editor from '@monaco-editor/react'
-import type { Difficulty } from '../data/leetcode'
-import type { Library } from '../services/library'
+import type { Difficulty, LeetCodeProblem } from '../data/leetcode'
+import type { Tab } from '../App'
 import { judgeCode, hintForProblem } from '../services/ai'
 import { subscribeProgress, getProgressSnapshot, togglePassed, markPracticed } from '../services/progress'
 import type { Theme } from '../theme'
@@ -60,20 +60,20 @@ const MONACO_THEMES: Record<Theme, string> = {
 }
 
 interface Props {
-  problemId: number
+  problem: LeetCodeProblem
   theme: Theme
-  library: Library
+  tab: Tab
+  defaultLang?: string
 }
 
-export default function LeetCodeView({ problemId, theme, library }: Props) {
-  const problem = library.leetcode.find(p => p.id === problemId) ?? library.leetcode[0]
+export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeScript' }: Props) {
   const progress = useSyncExternalStore(subscribeProgress, getProgressSnapshot)
-  const passed = progress[`leetcode:${problem.id}`] === 'passed'
+  const passed = progress[`${tab}:${problem.id}`] === 'passed'
 
   const [showSolution, setShowSolution] = useState(false)
   const [showHint, setShowHint] = useState(false)
-  const [lang, setLang] = useState('TypeScript')
-  const [code, setCode] = useState(DEFAULT_CODE['TypeScript'])
+  const [lang, setLang] = useState(defaultLang)
+  const [code, setCode] = useState(DEFAULT_CODE[defaultLang] ?? DEFAULT_CODE.TypeScript)
   const [aiResult, setAiResult] = useState('')
   const [aiLoading, setAiLoading] = useState(false)
   const [aiError, setAiError] = useState('')
@@ -105,7 +105,7 @@ export default function LeetCodeView({ problemId, theme, library }: Props) {
     try {
       const result = await judgeCode(problem.titleZh, problem.description, code, lang)
       setAiResult(result)
-      markPracticed('leetcode', problem.id)
+      markPracticed(tab, problem.id)
     } catch (e) {
       setAiError((e as Error).message)
     } finally {
@@ -254,7 +254,7 @@ export default function LeetCodeView({ problemId, theme, library }: Props) {
           >重置代码</button>
           <button
             className={`pass-btn ${passed ? 'active' : ''}`}
-            onClick={() => togglePassed('leetcode', problem.id)}
+            onClick={() => togglePassed(tab, problem.id)}
           >
             {passed ? '✓ 已通过' : '标记为已通过'}
           </button>

@@ -75,6 +75,21 @@ export default function Sidebar({
       })),
     },
     {
+      id: 'llmcode',
+      label: 'LLM 手撕',
+      icon: (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 17l6-5-6-5"/><path d="M12 19h8"/>
+        </svg>
+      ),
+      children: library.llmcode.map(p => ({
+        id: p.id,
+        label: p.titleZh,
+        tone: DIFF_TONE[p.difficulty],
+        status: statusOf('llmcode', p.id),
+      })),
+    },
+    {
       id: 'bagu',
       label: 'LLM 八股',
       icon: (

@@ -13,13 +13,14 @@ interface Props {
 
 const GROUPS: { id: Tab; label: string }[] = [
   { id: 'leetcode', label: 'LeetCode 算法题' },
+  { id: 'llmcode', label: 'LLM 手撕实现' },
   { id: 'bagu', label: 'LLM 八股' },
   { id: 'brainteaser', label: '智力题' },
 ]
 
 function titleOf(tab: Tab, item: unknown): string {
   const o = item as Record<string, unknown>
-  const raw = tab === 'leetcode' ? (o.titleZh ?? o.title) : o.question
+  const raw = tab === 'leetcode' || tab === 'llmcode' ? (o.titleZh ?? o.title) : o.question
   return typeof raw === 'string' && raw.trim() ? raw.trim() : '未命名'
 }
 
@@ -38,7 +39,7 @@ export default function ImportModal({ onClose, onImported }: Props) {
   }, [onClose])
 
   const total = useMemo(
-    () => (parsed ? parsed.leetcode.length + parsed.bagu.length + parsed.brainteaser.length : 0),
+    () => (parsed ? parsed.leetcode.length + parsed.llmcode.length + parsed.bagu.length + parsed.brainteaser.length : 0),
     [parsed],
   )
 
@@ -77,6 +78,7 @@ export default function ImportModal({ onClose, onImported }: Props) {
     if (!parsed) return
     const counts: Record<Tab, number> = {
       leetcode: importItems('leetcode', parsed.leetcode),
+      llmcode: importItems('llmcode', parsed.llmcode),
       bagu: importItems('bagu', parsed.bagu),
       brainteaser: importItems('brainteaser', parsed.brainteaser),
     }

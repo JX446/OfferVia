@@ -1,5 +1,6 @@
 import type { Tab } from '../App'
 import { problems } from '../data/leetcode'
+ import { llmCodeProblems } from '../data/llmCode'
 import type { LeetCodeProblem } from '../data/leetcode'
 import { baguQuestions } from '../data/bagu'
 import type { BaguQuestion } from '../data/bagu'
@@ -11,17 +12,19 @@ const CUSTOM_ID_START = 10000
 
 interface CustomStore {
   leetcode: LeetCodeProblem[]
+  llmcode: LeetCodeProblem[]
   bagu: BaguQuestion[]
   brainteaser: BrainTeaser[]
 }
 
 export interface Library {
   leetcode: LeetCodeProblem[]
+  llmcode: LeetCodeProblem[]
   bagu: BaguQuestion[]
   brainteaser: BrainTeaser[]
 }
 
-const EMPTY: CustomStore = { leetcode: [], bagu: [], brainteaser: [] }
+const EMPTY: CustomStore = { leetcode: [], llmcode: [], bagu: [], brainteaser: [] }
 
 const listeners = new Set<() => void>()
 let snapshot: Library | null = null
@@ -42,6 +45,8 @@ function readCustom(): CustomStore {
 
     return {
       leetcode: grab(parsed.leetcode).map((x, i) =>
+        withId<LeetCodeProblem>(x, normalizeLeetCode(x), CUSTOM_ID_START + i)),
+      llmcode: grab(parsed.llmcode).map((x, i) =>
         withId<LeetCodeProblem>(x, normalizeLeetCode(x), CUSTOM_ID_START + i)),
       bagu: grab(parsed.bagu).map((x, i) =>
         withId<BaguQuestion>(x, normalizeBagu(x), CUSTOM_ID_START + i)),
@@ -75,6 +80,7 @@ export function getLibrarySnapshot(): Library {
   const custom = readCustom()
   snapshot = {
     leetcode: [...problems, ...custom.leetcode],
+    llmcode: [...llmCodeProblems, ...custom.llmcode],
     bagu: [...baguQuestions, ...custom.bagu],
     brainteaser: [...brainTeasers, ...custom.brainteaser],
   }
@@ -181,8 +187,20 @@ export function importBrainTeasers(items: unknown[]): number {
   return added.length
 }
 
+export function importLlmCode(items: unknown[]): number {
+  const custom = readCustom()
+  const base = nextId(getLibrarySnapshot().llmcode.map(q => q.id))
+  const added: LeetCodeProblem[] = items.map((item, i) => ({
+    ...normalizeLeetCode(item),
+    id: base + i,
+  }))
+  writeCustom({ ...custom, llmcode: [...custom.llmcode, ...added] })
+  return added.length
+}
+
 export function importItems(tab: Tab, items: unknown[]): number {
   if (tab === 'leetcode') return importLeetCode(items)
+  if (tab === 'llmcode') return importLlmCode(items)
   if (tab === 'bagu') return importBagu(items)
   return importBrainTeasers(items)
 }

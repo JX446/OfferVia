@@ -149,6 +149,7 @@ export async function evaluateBagu(question: string, userAnswer: string): Promis
 
 export interface ParsedLibrary {
   leetcode: unknown[]
+  llmcode: unknown[]
   bagu: unknown[]
   brainteaser: unknown[]
 }
@@ -159,13 +160,16 @@ export async function parseDocument(content: string): Promise<ParsedLibrary> {
   const prompt = `请从下面的文档中提取全部题目，并自行判断每题属于哪一类：
 
 - leetcode：算法编程题。特征是给出输入/输出要求、要求写代码解决问题、涉及数组/链表/树/图/动态规划等。
-- bagu：技术知识问答题。特征是考察概念、原理、机制（如 Transformer、RAG、微调、网络协议等），通常有问有答。
-- brainteaser：智力题。特征是逻辑推理、数学谜语、概率悖论、估算题，通常不涉及写代码。
+- llmcode：LLM 手撕实现题。特征是要求用代码实现大模型组件或训练算法，例如手写 Multi-Head Attention、LoRA、LayerNorm、KV Cache、PPO、KV-Cache 推理、位置编码等。
+- bagu：技术知识问答题。特征是考察概念、原理、机制（如 Transformer、RAG、微调、网络协议等），通常有问有答，不要求写代码。
+- brainteaser：智力题。特征是逻辑推理、数学谜语、概率悖论、估算题。
+
+区分 leetcode 与 llmcode：涉及大模型/深度学习组件或训练算法实现的归 llmcode，其余经典算法数据结构题归 leetcode。
 
 字段规范：
 
-leetcode 每题：
-{"title":"英文标题","titleZh":"中文标题","difficulty":"Easy|Medium|Hard","tags":["数组"],"description":"完整描述","examples":[{"input":"...","output":"...","explanation":"可选"}],"hint":"一句话思路","solution":"TypeScript 参考代码"}
+leetcode 与 llmcode 每题（同一结构）：
+{"title":"英文标题","titleZh":"中文标题","difficulty":"Easy|Medium|Hard","tags":["标签"],"description":"完整描述","examples":[{"input":"...","output":"...","explanation":"可选"}],"hint":"一句话思路","solution":"参考代码（leetcode 用 TypeScript，llmcode 用 Python/PyTorch）"}
 
 bagu 每题：
 {"category":"技术分类","question":"问题","answer":"参考答案（可含 Markdown）","keyPoints":["要点"],"difficulty":"junior|mid|senior"}
@@ -173,8 +177,8 @@ bagu 每题：
 brainteaser 每题：
 {"category":"分类","question":"题目","hint":"引导提示","answer":"完整解析","difficulty":"easy|medium|hard"}
 
-输出格式（三个键都必须存在，没有题目的类型输出空数组）：
-{"leetcode":[...],"bagu":[...],"brainteaser":[...]}
+输出格式（四个键都必须存在，没有题目的类型输出空数组）：
+{"leetcode":[...],"llmcode":[...],"bagu":[...],"brainteaser":[...]}
 
 文档内容：
 """
@@ -207,14 +211,14 @@ function extractParsedLibrary(raw: string): ParsedLibrary {
   const obj = (parsed ?? {}) as Record<string, unknown>
   // Models sometimes return bare strings instead of objects; keep the title so
   // the item is still importable.
-  const list = (v: unknown, kind: 'leetcode' | 'bagu' | 'brainteaser'): unknown[] => {
+  const list = (v: unknown, isCode: boolean): unknown[] => {
     if (!Array.isArray(v)) return []
     return v
       .map(x => {
         if (typeof x === 'string') {
           const text = x.trim()
           if (!text) return null
-          return kind === 'leetcode'
+          return isCode
             ? { title: text, titleZh: text, description: text }
             : { question: text }
         }
@@ -224,12 +228,14 @@ function extractParsedLibrary(raw: string): ParsedLibrary {
   }
 
   const result: ParsedLibrary = {
-    leetcode: list(obj.leetcode, 'leetcode'),
-    bagu: list(obj.bagu, 'bagu'),
-    brainteaser: list(obj.brainteaser, 'brainteaser'),
+    leetcode: list(obj.leetcode, true),
+    llmcode: list(obj.llmcode, true),
+    bagu: list(obj.bagu, false),
+    brainteaser: list(obj.brainteaser, false),
   }
 
-  const total = result.leetcode.length + result.bagu.length + result.brainteaser.length
+  const total = result.leetcode.length + result.llmcode.length
+    + result.bagu.length + result.brainteaser.length
   if (total === 0) throw new Error('未能从文档中提取到任何题目')
   return result
 }
