@@ -38,9 +38,11 @@
 | 设置项 | 说明 |
 |--------|------|
 | API 提供商 | Anthropic / OpenAI 兼容格式切换 |
-| Base URL | 支持修改，兼容代理和第三方接口 |
+| Base URL | 填域名即可，带不带 `/v1` 都能正确拼接；兼容代理和第三方接口 |
 | API Key | 仅存本地 `localStorage`，不上传 |
-| 模型选择 | 预设常用模型，或自定义输入任意模型名 |
+| 模型选择 | 点「从接口获取」自动拉取该 Key 实际可用的模型列表（支持搜索过滤），也可手动输入 |
+
+模型列表通过 `/v1/models` 端点获取，Anthropic 与 OpenAI 两种格式均已适配；返回结果有几十上百个模型时会自动出现搜索框，获取后默认选中列表第一个模型。
 
 **兼容的国产大模型（OpenAI 格式）：**
 
@@ -103,7 +105,13 @@ npm run electron:build
 
 打包后的应用内置 Chromium 和 Node.js，目标机器无需安装任何运行时。
 
-**自定义图标：** 准备一个 256×256 的 `icon.ico` 放到 `public/`，然后在 `package.json` 的 `build.win` 中加入 `"icon": "public/icon.ico"`。
+**应用图标：** 图标由 `scripts/make-icon.ps1`（GDI+ 绘制）和 `scripts/pack-ico.cjs`（多尺寸打包）生成，输出 `public/icon.ico` 和 `public/icon.png`：
+
+```bash
+npm run icon     # 重新生成图标
+```
+
+图标为深色圆角方块 + 薄荷绿 V 形标识，包含 16/24/32/48/64/128/256 七种尺寸，16px 下仍可辨识。修改 `scripts/make-icon.ps1` 中的颜色和路径参数即可调整设计。
 
 ---
 
@@ -137,7 +145,8 @@ src/
 │   └── brainTeasers.ts      # 智力题数据
 └── services/
     ├── ai.ts                # AI 调用（判题/评价/提示）
-    └── config.ts            # API 配置存储
+    ├── models.ts            # 从接口拉取可用模型列表
+    └── config.ts            # API 配置存储与端点拼接
 
 release/                     # 打包产物（git 忽略）
 dist/                        # 前端构建产物（git 忽略）

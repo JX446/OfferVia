@@ -1,4 +1,4 @@
-import { getConfig } from './config'
+import { getConfig, buildUrl } from './config'
 import type { AiConfig } from './config'
 
 export interface AiMessage {
@@ -18,7 +18,7 @@ async function callAI(messages: AiMessage[], systemPrompt: string): Promise<stri
 }
 
 async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: string): Promise<string> {
-  const url = `${cfg.baseUrl.replace(/\/$/, '')}/v1/messages`
+  const url = buildUrl(cfg.baseUrl, '/v1/messages')
   const res = await fetch(url, {
     method: 'POST',
     headers: {
@@ -43,7 +43,7 @@ async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: strin
 }
 
 async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string): Promise<string> {
-  const url = `${cfg.baseUrl.replace(/\/$/, '')}/v1/chat/completions`
+  const url = buildUrl(cfg.baseUrl, '/v1/chat/completions')
   const res = await fetch(url, {
     method: 'POST',
     headers: {

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { getConfig, saveConfig, getDefaultBaseUrl, getDefaultModel } from '../services/config'
 import type { AiConfig, Provider } from '../services/config'
+import { fetchModels } from '../services/models'
 import './SettingsModal.css'
 
 interface Props {
@@ -29,8 +30,19 @@ export default function SettingsModal({ onClose }: Props) {
   const [saved, setSaved] = useState(false)
   const [customModel, setCustomModel] = useState(false)
 
+  const [models, setModels] = useState<string[] | null>(null)
+  const [modelsLoading, setModelsLoading] = useState(false)
+  const [modelsError, setModelsError] = useState('')
+  const [modelQuery, setModelQuery] = useState('')
+
   const presetModels = cfg.provider === 'anthropic' ? ANTHROPIC_MODELS : OPENAI_MODELS
-  const isCustom = !presetModels.includes(cfg.model)
+  const sourceModels = models ?? presetModels
+
+  const visibleModels = useMemo(() => {
+    const q = modelQuery.trim().toLowerCase()
+    if (!q) return sourceModels
+    return sourceModels.filter(m => m.toLowerCase().includes(q))
+  }, [sourceModels, modelQuery])
 
   function setProvider(p: Provider) {
     setCfg(prev => ({
@@ -39,7 +51,26 @@ export default function SettingsModal({ onClose }: Props) {
       baseUrl: getDefaultBaseUrl(p),
       model: getDefaultModel(p),
     }))
+    setModels(null)
+    setModelsError('')
+    setModelQuery('')
     setCustomModel(false)
+  }
+
+  async function handleFetchModels() {
+    setModelsLoading(true)
+    setModelsError('')
+    try {
+      const list = await fetchModels(cfg)
+      setModels(list)
+      if (!list.includes(cfg.model)) {
+        setCfg(prev => ({ ...prev, model: list[0] }))
+      }
+    } catch (e) {
+      setModelsError((e as Error).message)
+    } finally {
+      setModelsLoading(false)
+    }
   }
 
   function handleSave() {
@@ -61,7 +92,6 @@ export default function SettingsModal({ onClose }: Props) {
         </div>
 
         <div className="modal-body">
-          {/* Provider toggle */}
           <div className="setting-group">
             <label className="setting-label">API 提供商</label>
             <div className="provider-tabs">
@@ -87,7 +117,6 @@ export default function SettingsModal({ onClose }: Props) {
             </p>
           </div>
 
-          {/* Base URL */}
           <div className="setting-group">
             <label className="setting-label" htmlFor="base-url">Base URL</label>
             <input
@@ -95,15 +124,14 @@ export default function SettingsModal({ onClose }: Props) {
               type="text"
               className="setting-input"
               value={cfg.baseUrl}
-              onChange={e => setCfg(p => ({ ...p, baseUrl: e.target.value }))}
+              onChange={e => { setCfg(p => ({ ...p, baseUrl: e.target.value })); setModels(null) }}
               placeholder={getDefaultBaseUrl(cfg.provider)}
             />
             <p className="setting-desc">
-              修改此项可接入代理或其他兼容接口（如 DeepSeek、通义千问等）
+              填到域名即可，是否带 /v1 均可。可接入代理或第三方兼容接口
             </p>
           </div>
 
-          {/* API Key */}
           <div className="setting-group">
             <label className="setting-label" htmlFor="api-key">API Key</label>
             <input
@@ -118,19 +146,29 @@ export default function SettingsModal({ onClose }: Props) {
             <p className="setting-desc">密钥仅存储在本地浏览器，不会上传</p>
           </div>
 
-          {/* Model */}
           <div className="setting-group">
             <div className="model-label-row">
               <label className="setting-label" htmlFor="model-select">模型</label>
-              <button
-                className={`custom-model-toggle ${customModel || isCustom ? 'active' : ''}`}
-                onClick={() => setCustomModel(v => !v)}
-              >
-                {customModel || isCustom ? '预设列表' : '自定义输入'}
-              </button>
+              <div className="model-actions">
+                <button
+                  className={`fetch-models-btn ${modelsLoading ? 'loading' : ''}`}
+                  onClick={handleFetchModels}
+                  disabled={modelsLoading}
+                >
+                  {modelsLoading ? <><span className="btn-spinner" /> 获取中…</> : '⟳ 从接口获取'}
+                </button>
+                <button
+                  className={`custom-model-toggle ${customModel ? 'active' : ''}`}
+                  onClick={() => setCustomModel(v => !v)}
+                >
+                  {customModel ? '列表选择' : '手动输入'}
+                </button>
+              </div>
             </div>
 
-            {customModel || isCustom ? (
+            {modelsError && <div className="models-error">{modelsError}</div>}
+
+            {customModel ? (
               <input
                 id="model-select"
                 type="text"
@@ -140,17 +178,37 @@ export default function SettingsModal({ onClose }: Props) {
                 placeholder="输入模型名称，如 deepseek-chat"
               />
             ) : (
-              <div className="model-grid">
-                {presetModels.map(m => (
-                  <button
-                    key={m}
-                    className={`model-chip ${cfg.model === m ? 'active' : ''}`}
-                    onClick={() => setCfg(p => ({ ...p, model: m }))}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
+              <>
+                {models && models.length > 8 && (
+                  <input
+                    type="text"
+                    className="setting-input model-search"
+                    value={modelQuery}
+                    onChange={e => setModelQuery(e.target.value)}
+                    placeholder={`搜索 ${models.length} 个模型…`}
+                  />
+                )}
+                <div className={`model-grid ${models ? 'scrollable' : ''}`}>
+                  {visibleModels.map(m => (
+                    <button
+                      key={m}
+                      className={`model-chip ${cfg.model === m ? 'active' : ''}`}
+                      onClick={() => setCfg(p => ({ ...p, model: m }))}
+                      title={m}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                  {visibleModels.length === 0 && (
+                    <div className="models-empty">没有匹配的模型</div>
+                  )}
+                </div>
+                {!models && (
+                  <p className="setting-desc">
+                    点击「从接口获取」可加载该接口实际支持的模型列表
+                  </p>
+                )}
+              </>
             )}
           </div>
 

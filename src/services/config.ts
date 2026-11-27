@@ -41,3 +41,11 @@ export function getDefaultBaseUrl(provider: Provider): string {
 export function getDefaultModel(provider: Provider): string {
   return DEFAULTS[provider].model
 }
+
+export function buildUrl(baseUrl: string, path: string): string {
+  const base = baseUrl.trim().replace(/\/+$/, '')
+  if (/\/v1$/.test(base) && path.startsWith('/v1/')) {
+    return base + path.slice(3)
+  }
+  return base + path
+}
