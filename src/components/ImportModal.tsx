@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Tab } from '../App'
-import { parseDocument } from '../services/ai'
+import { parseDocument, generateFromInstruction, GENERATE_BATCH_SIZE } from '../services/ai'
 import type { ParsedLibrary } from '../services/ai'
 import {
   importItems,
@@ -24,6 +24,8 @@ const GROUPS: { id: Tab; label: string }[] = [
   { id: 'brainteaser', label: '智力题' },
 ]
 
+type Mode = 'document' | 'prompt'
+
 function titleOf(tab: Tab, item: unknown): string {
   const o = item as Record<string, unknown>
   const raw = tab === 'leetcode' || tab === 'llmcode' ? (o.titleZh ?? o.title) : o.question
@@ -31,8 +33,10 @@ function titleOf(tab: Tab, item: unknown): string {
 }
 
 export default function ImportModal({ onClose, onImported }: Props) {
+  const [mode, setMode] = useState<Mode>('document')
   const [fileName, setFileName] = useState('')
   const [content, setContent] = useState('')
+  const [instruction, setInstruction] = useState('')
   const [parsing, setParsing] = useState(false)
   const [error, setError] = useState('')
   const [parsed, setParsed] = useState<ParsedLibrary | null>(null)
@@ -55,6 +59,13 @@ export default function ImportModal({ onClose, onImported }: Props) {
     return lists.reduce((n, list) => n + list.filter(item => isCustomId(item.id)).length, 0)
   }, [library])
 
+  const existingTitles = useMemo(() => [
+    ...library.leetcode.map(p => p.titleZh),
+    ...library.llmcode.map(p => p.titleZh),
+    ...library.bagu.map(q => q.question),
+    ...library.brainteaser.map(q => q.question),
+  ], [library])
+
   function handleFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -69,16 +80,27 @@ export default function ImportModal({ onClose, onImported }: Props) {
     reader.readAsText(file)
   }
 
+  function switchMode(next: Mode) {
+    setMode(next)
+    setParsed(null)
+    setError('')
+  }
+
   async function handleParse() {
-    if (!content.trim()) {
-      setError('请先选择文件或粘贴文档内容')
+    const source = mode === 'document' ? content.trim() : instruction.trim()
+    if (!source) {
+      setError(mode === 'document' ? '请先选择文件或粘贴文档内容' : '请先描述你想导入什么题目')
       return
     }
+
     setParsing(true)
     setError('')
     setParsed(null)
     try {
-      setParsed(await parseDocument(content))
+      const result = mode === 'document'
+        ? await parseDocument(source)
+        : await generateFromInstruction(source, existingTitles)
+      setParsed(result)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -118,26 +140,54 @@ export default function ImportModal({ onClose, onImported }: Props) {
         </div>
 
         <div className="modal-body">
-          <div className="setting-group">
-            <label className="setting-label">文档内容</label>
-            <div className="file-row">
-              <label className="file-pick">
-                选择文件
-                <input type="file" accept=".txt,.md,.markdown,.json" onChange={handleFile} hidden />
-              </label>
-              <span className="file-name">{fileName || '支持 .txt / .md，也可直接粘贴文本'}</span>
-            </div>
-            <textarea
-              className="import-textarea"
-              value={content}
-              onChange={e => { setContent(e.target.value); setParsed(null); setError('') }}
-              placeholder="把题目文档粘贴到这里（Markdown、纯文本均可）…"
-              rows={7}
-            />
-            <p className="setting-desc">
-              AI 会自动区分算法题、八股题和智力题并分别归类，超出 4 万字符的部分会被截断
-            </p>
+          <div className="import-tabs">
+            <button
+              className={`import-tab ${mode === 'document' ? 'active' : ''}`}
+              onClick={() => switchMode('document')}
+            >从文档导入</button>
+            <button
+              className={`import-tab ${mode === 'prompt' ? 'active' : ''}`}
+              onClick={() => switchMode('prompt')}
+            >用一句话生成</button>
           </div>
+
+          {mode === 'document' ? (
+            <div className="setting-group">
+              <label className="setting-label">文档内容</label>
+              <div className="file-row">
+                <label className="file-pick">
+                  选择文件
+                  <input type="file" accept=".txt,.md,.markdown,.json" onChange={handleFile} hidden />
+                </label>
+                <span className="file-name">{fileName || '支持 .txt / .md，也可直接粘贴文本'}</span>
+              </div>
+              <textarea
+                className="import-textarea"
+                value={content}
+                onChange={e => { setContent(e.target.value); setParsed(null); setError('') }}
+                placeholder="把题目文档粘贴到这里（Markdown、纯文本均可）…"
+                rows={6}
+              />
+              <p className="setting-desc">
+                AI 会自动区分算法题、手撕实现题、八股题和智力题并分别归类，超出 4 万字符的部分会被截断
+              </p>
+            </div>
+          ) : (
+            <div className="setting-group">
+              <label className="setting-label">需求描述</label>
+              <textarea
+                className="import-textarea"
+                value={instruction}
+                onChange={e => { setInstruction(e.target.value); setParsed(null); setError('') }}
+                placeholder="例如：导入 LeetCode Hot 100 的题目；生成 10 道 Transformer 常见面试题；我需要手写实现相关的题目"
+                rows={5}
+              />
+              <p className="setting-desc">
+                AI 会依据自身知识直接生成题目。单次最多 {GENERATE_BATCH_SIZE} 道，
+                可重复导入补齐——已存在的题目会自动跳过。
+              </p>
+            </div>
+          )}
 
           {error && <div className="import-error">{error}</div>}
 
@@ -190,7 +240,7 @@ export default function ImportModal({ onClose, onImported }: Props) {
               <button className="modal-save" onClick={handleImport}>导入 {total} 道题</button>
             ) : (
               <button className="modal-save" onClick={handleParse} disabled={parsing}>
-                {parsing ? '解析中…' : 'AI 解析'}
+                {parsing ? (mode === 'document' ? '解析中…' : '生成中…') : (mode === 'document' ? 'AI 解析' : 'AI 生成')}
               </button>
             )}
           </div>

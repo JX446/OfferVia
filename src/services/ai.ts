@@ -14,7 +14,7 @@ const MAX_TOKENS = 4096
 const FORMAT_RULE = '\n输出使用 Markdown；公式请用纯文本或代码块表达，不要使用 LaTeX 语法（如 \\( \\)、\\[ \\]、$）。'
 
 // A full question bank dump is long, so imports get a larger budget.
-const IMPORT_MAX_TOKENS = 8192
+const IMPORT_MAX_TOKENS = 16384
 
 async function callAI(
   messages: AiMessage[],
@@ -154,6 +154,49 @@ export interface ParsedLibrary {
   brainteaser: unknown[]
 }
 
+const FIELD_SPEC = `字段规范：
+
+leetcode 与 llmcode 每题（同一结构）：
+{"title":"英文标题","titleZh":"中文标题","difficulty":"Easy|Medium|Hard","tags":["标签"],"description":"完整描述","examples":[{"input":"...","output":"...","explanation":"可选"}],"hint":"一句话思路","solutions":{"语言名":"参考代码"}}
+
+solutions 是"语言名 → 代码"的对象，语言名用 TypeScript / Python / Java / JavaScript / C++。leetcode 题给 TypeScript，llmcode 题用 Python。
+
+bagu 每题：
+{"category":"技术分类","question":"问题","answer":"参考答案（可含 Markdown）","keyPoints":["要点"],"difficulty":"junior|mid|senior"}
+
+brainteaser 每题：
+{"category":"分类","question":"题目","hint":"引导提示","answer":"完整解析","difficulty":"easy|medium|hard"}`
+
+export const GENERATE_BATCH_SIZE = 8
+
+export async function generateFromInstruction(
+  instruction: string,
+  existingTitles: string[] = [],
+): Promise<ParsedLibrary> {
+  const system = `你是一个题库生成助手，能根据用户的自然语言需求直接产出题目。只输出严格的 JSON 对象，不要任何解释、前言或 Markdown 代码块标记。${FORMAT_RULE}`
+
+  const skipSection = existingTitles.length > 0
+    ? `\n\n以下题目已经导入过，请跳过它们，不要重复生成：\n${existingTitles.slice(0, 120).map(t => `- ${t}`).join('\n')}`
+    : ''
+
+  const prompt = `用户需求：${instruction}
+
+请依据你自身的知识生成对应题目，而不是要求用户提供文档。
+
+规则：
+1. 单次最多生成 ${GENERATE_BATCH_SIZE} 道题。如果需求涉及的题目更多，请优先给出最重要、最经典的题目，每道题都要信息完整。
+2. 按题型分到 leetcode（经典算法）、llmcode（LLM 组件手撕实现）、bagu（技术八股问答）、brainteaser（智力题）四类。
+3. 题目内容要真实准确、可直接用于面试复习，不要编造不存在的题号。
+
+${FIELD_SPEC}
+
+输出格式（四个键都必须存在，没有题目的类型输出空数组）：
+{"leetcode":[...],"llmcode":[...],"bagu":[...],"brainteaser":[...]}${skipSection}`
+
+  const raw = await callAI([{ role: 'user', content: prompt }], system, IMPORT_MAX_TOKENS)
+  return extractParsedLibrary(raw)
+}
+
 export async function parseDocument(content: string): Promise<ParsedLibrary> {
   const system = `你是一个题库整理助手，能把混杂的面试资料按题型分类整理。只输出严格的 JSON 对象，不要任何解释、前言或 Markdown 代码块标记。${FORMAT_RULE}`
 
@@ -206,7 +249,7 @@ function extractParsedLibrary(raw: string): ParsedLibrary {
     throw new Error(
       cleaned.endsWith('}')
         ? 'AI 返回的 JSON 格式有误，请重试或更换模型'
-        : 'AI 输出被截断，文档题目过多。请分批导入，或换用上下文更长的模型',
+        : 'AI 输出被截断（内容过多）。请减少单次数量分批导入，或换用输出上限更高的模型',
     )
   }
 

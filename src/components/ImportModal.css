@@ -1,5 +1,24 @@
 .import-box { width: 560px; }
 
+.import-tabs { display: flex; gap: 6px; }
+
+.import-tab {
+  flex: 1;
+  padding: 8px 0;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.import-tab:hover { color: var(--text); border-color: var(--border-2); }
+.import-tab.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
 .file-row { display: flex; align-items: center; gap: 10px; }
 
 .file-pick {
