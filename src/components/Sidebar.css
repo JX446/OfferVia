@@ -41,6 +41,22 @@
 
 .nav-label { flex: 1; }
 
+.nav-progress {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-3);
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.nav-item.active .nav-progress {
+  color: var(--accent);
+  background: var(--accent-tint);
+  border-color: var(--accent-line);
+}
+
 .nav-caret {
   display: flex;
   align-items: center;
@@ -80,11 +96,25 @@
   height: 5px;
   border-radius: 50%;
   background: var(--text-3);
+  opacity: 0.5;
   flex-shrink: 0;
 }
 .child-dot.tone-easy { background: var(--easy); }
 .child-dot.tone-medium { background: var(--medium); }
 .child-dot.tone-hard { background: var(--accent-2); }
+
+.child-dot.practiced {
+  background: transparent;
+  border: 1.5px solid var(--accent-line-2);
+  opacity: 1;
+}
+.child-dot.passed {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  opacity: 1;
+  box-shadow: 0 0 7px var(--accent-line-2);
+}
 
 .child-label {
   white-space: nowrap;

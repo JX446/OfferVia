@@ -140,6 +140,69 @@ export async function evaluateBagu(question: string, userAnswer: string): Promis
   return callAI([{ role: 'user', content: prompt }], system)
 }
 
+export async function parseDocumentToProblems(
+  kind: 'leetcode' | 'bagu' | 'brainteaser',
+  content: string,
+): Promise<unknown[]> {
+  const schemas: Record<typeof kind, string> = {
+    leetcode: `每题字段：
+- title: 英文标题（无则用中文）
+- titleZh: 中文标题
+- difficulty: "Easy" | "Medium" | "Hard"
+- tags: 字符串数组，如 ["数组","动态规划"]
+- description: 完整题目描述（保留原意）
+- examples: 数组，每项 {"input":"...","output":"...","explanation":"可选"}
+- hint: 一句话解题思路提示
+- solution: 参考代码（TypeScript）`,
+    bagu: `每题字段：
+- category: 技术分类，如 "Transformer"、"RAG"
+- question: 面试问题
+- answer: 参考答案（保留原文要点，可用 Markdown）
+- keyPoints: 字符串数组，3-5 个考察要点
+- difficulty: "junior" | "mid" | "senior"`,
+    brainteaser: `每题字段：
+- category: 分类，如 "逻辑推理"、"概率推理"
+- question: 题目
+- hint: 引导性提示（不直接给答案）
+- answer: 完整解析（可用 Markdown）
+- difficulty: "easy" | "medium" | "hard"`,
+  }
+
+  const system = `你是一个题库整理助手。从用户提供的文档中提取面试题目，输出严格的 JSON 数组，不要包含任何解释、前言或 Markdown 代码块标记。如果文档中没有可提取的题目，输出 []。${FORMAT_RULE}`
+  const prompt = `请从下面的文档中提取${kind === 'leetcode' ? '算法题' : kind === 'bagu' ? '技术面试八股题' : '智力题'}。
+
+${schemas[kind]}
+
+输出格式：JSON 数组，形如 [{"字段": "值"}, ...]
+
+文档内容：
+"""
+${content.slice(0, 40000)}
+"""`
+
+  const raw = await callAI([{ role: 'user', content: prompt }], system)
+  return extractJsonArray(raw)
+}
+
+function extractJsonArray(raw: string): unknown[] {
+  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
+  const start = cleaned.indexOf('[')
+  const end = cleaned.lastIndexOf(']')
+  if (start === -1 || end === -1 || end < start) {
+    throw new Error('AI 未能返回可解析的题目列表，请确认文档内容或更换模型重试')
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(cleaned.slice(start, end + 1))
+  } catch {
+    throw new Error('AI 返回的 JSON 格式有误，请重试')
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new Error('未能从文档中提取到任何题目')
+  }
+  return parsed
+}
+
 export async function evaluateBrainTeaser(question: string, userAnswer: string): Promise<string> {
   const system = `你是一位考察逻辑思维的面试官。用中文回答，格式清晰。` + FORMAT_RULE
   const prompt = `智力题：${question}\n\n候选人的解题思路/答案：\n${userAnswer}\n\n请评估：\n1. **结论正确性**：答案是否正确\n2. **思路清晰度**：推理过程是否严密\n3. **方法亮点**：有哪些好的思维方式\n4. **改进点**：思路或表达上哪里可以更好\n5. **标准解法**：简要说明最优解题路径\n\n给出总体评分（满分 10 分）。`

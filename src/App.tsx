@@ -1,37 +1,52 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import Sidebar from './components/Sidebar'
 import LeetCodeView from './components/LeetCodeView'
 import BaguView from './components/BaguView'
 import BrainTeaserView from './components/BrainTeaserView'
 import SettingsModal from './components/SettingsModal'
-import { problems } from './data/leetcode'
-import { baguQuestions } from './data/bagu'
-import { brainTeasers } from './data/brainTeasers'
+import ImportModal from './components/ImportModal'
+import { subscribeLibrary, getLibrarySnapshot, isCustomId } from './services/library'
+import { subscribeProgress, getProgressSnapshot } from './services/progress'
 import { getInitialTheme, applyTheme } from './theme'
 import type { Theme } from './theme'
 import './App.css'
 
 export type Tab = 'leetcode' | 'bagu' | 'brainteaser'
 
-const INITIAL_SELECTION: Record<Tab, number> = {
-  leetcode: problems[0].id,
-  bagu: baguQuestions[0].id,
-  brainteaser: brainTeasers[0].id,
-}
-
 export default function App() {
+  const library = useSyncExternalStore(subscribeLibrary, getLibrarySnapshot)
+  const progress = useSyncExternalStore(subscribeProgress, getProgressSnapshot)
+
   const [tab, setTab] = useState<Tab>('leetcode')
-  const [selected, setSelected] = useState(INITIAL_SELECTION)
+  const [selected, setSelected] = useState<Record<Tab, number>>({
+    leetcode: library.leetcode[0].id,
+    bagu: library.bagu[0].id,
+    brainteaser: library.brainteaser[0].id,
+  })
   const [showSettings, setShowSettings] = useState(false)
+  const [showImport, setShowImport] = useState(false)
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
 
   useEffect(() => {
     applyTheme(theme)
   }, [theme])
 
+  function handleImported(importedTab: Tab, count: number) {
+    setTab(importedTab)
+    const list = importedTab === 'leetcode'
+      ? library.leetcode
+      : importedTab === 'bagu'
+        ? library.bagu
+        : library.brainteaser
+    const firstNew = list.filter(item => isCustomId(item.id)).slice(-count)[0]
+    if (firstNew) setSelected(prev => ({ ...prev, [importedTab]: firstNew.id }))
+  }
+
   return (
     <div className="app-layout">
       <Sidebar
+        library={library}
+        progress={progress}
         activeTab={tab}
         selectedId={selected[tab]}
         theme={theme}
@@ -39,13 +54,23 @@ export default function App() {
         onSelect={id => setSelected(prev => ({ ...prev, [tab]: id }))}
         onToggleTheme={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}
         onSettings={() => setShowSettings(true)}
+        onImport={() => setShowImport(true)}
       />
       <main className="app-main">
-        {tab === 'leetcode' && <LeetCodeView problemId={selected.leetcode} theme={theme} />}
-        {tab === 'bagu' && <BaguView questionId={selected.bagu} />}
-        {tab === 'brainteaser' && <BrainTeaserView teaserId={selected.brainteaser} />}
+        {tab === 'leetcode' && (
+          <LeetCodeView problemId={selected.leetcode} theme={theme} library={library} />
+        )}
+        {tab === 'bagu' && <BaguView questionId={selected.bagu} library={library} />}
+        {tab === 'brainteaser' && <BrainTeaserView teaserId={selected.brainteaser} library={library} />}
       </main>
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      {showImport && (
+        <ImportModal
+          defaultTab={tab}
+          onClose={() => setShowImport(false)}
+          onImported={handleImported}
+        />
+      )}
     </div>
   )
 }

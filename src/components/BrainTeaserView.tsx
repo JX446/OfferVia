@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
-import { brainTeasers } from '../data/brainTeasers'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import { evaluateBrainTeaser, hintForBrainTeaser } from '../services/ai'
+import { subscribeProgress, getProgressSnapshot, togglePassed, markPracticed } from '../services/progress'
+import type { Library } from '../services/library'
 import { renderMarkdown } from '../utils/markdown'
 import './BrainTeaserView.css'
 
@@ -9,10 +10,13 @@ const DIFF_CLS = { easy: 'diff-easy', medium: 'diff-medium', hard: 'diff-hard' }
 
 interface Props {
   teaserId: number
+  library: Library
 }
 
-export default function BrainTeaserView({ teaserId }: Props) {
-  const teaser = brainTeasers.find(q => q.id === teaserId) ?? brainTeasers[0]
+export default function BrainTeaserView({ teaserId, library }: Props) {
+  const teaser = library.brainteaser.find(q => q.id === teaserId) ?? library.brainteaser[0]
+  const progress = useSyncExternalStore(subscribeProgress, getProgressSnapshot)
+  const passed = progress[`brainteaser:${teaser.id}`] === 'passed'
 
   const [showHint, setShowHint] = useState(false)
   const [showAnswer, setShowAnswer] = useState(false)
@@ -42,6 +46,7 @@ export default function BrainTeaserView({ teaserId }: Props) {
     try {
       const result = await evaluateBrainTeaser(teaser.question, userAnswer)
       setAiResult(result)
+      markPracticed('brainteaser', teaser.id)
     } catch (e) {
       setAiError((e as Error).message)
     } finally {
@@ -128,6 +133,12 @@ export default function BrainTeaserView({ teaserId }: Props) {
             className="reset-btn"
             onClick={() => { setUserAnswer(''); setAiResult(''); setAiError('') }}
           >清空</button>
+          <button
+            className={`pass-btn ${passed ? 'active' : ''}`}
+            onClick={() => togglePassed('brainteaser', teaser.id)}
+          >
+            {passed ? '✓ 已掌握' : '标记已掌握'}
+          </button>
           <button
             className={`ref-btn ${showAnswer ? 'active' : ''}`}
             onClick={() => setShowAnswer(v => !v)}

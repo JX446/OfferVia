@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
-import { baguQuestions } from '../data/bagu'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import { evaluateBagu, hintForBagu } from '../services/ai'
+import { subscribeProgress, getProgressSnapshot, togglePassed, markPracticed } from '../services/progress'
+import type { Library } from '../services/library'
 import { renderMarkdown } from '../utils/markdown'
 import './BaguView.css'
 
@@ -9,10 +10,13 @@ const DIFF_CLS = { junior: 'diff-easy', mid: 'diff-medium', senior: 'diff-hard' 
 
 interface Props {
   questionId: number
+  library: Library
 }
 
-export default function BaguView({ questionId }: Props) {
-  const question = baguQuestions.find(q => q.id === questionId) ?? baguQuestions[0]
+export default function BaguView({ questionId, library }: Props) {
+  const question = library.bagu.find(q => q.id === questionId) ?? library.bagu[0]
+  const progress = useSyncExternalStore(subscribeProgress, getProgressSnapshot)
+  const passed = progress[`bagu:${question.id}`] === 'passed'
 
   const [revealed, setRevealed] = useState(false)
   const [userAnswer, setUserAnswer] = useState('')
@@ -40,6 +44,7 @@ export default function BaguView({ questionId }: Props) {
     try {
       const result = await evaluateBagu(question.question, userAnswer)
       setAiResult(result)
+      markPracticed('bagu', question.id)
     } catch (e) {
       setAiError((e as Error).message)
     } finally {
@@ -112,6 +117,12 @@ export default function BaguView({ questionId }: Props) {
             className="reset-btn"
             onClick={() => { setUserAnswer(''); setAiResult(''); setAiError('') }}
           >清空</button>
+          <button
+            className={`pass-btn ${passed ? 'active' : ''}`}
+            onClick={() => togglePassed('bagu', question.id)}
+          >
+            {passed ? '✓ 已掌握' : '标记已掌握'}
+          </button>
           <button
             className={`ref-btn ${revealed ? 'active' : ''}`}
             onClick={() => setRevealed(v => !v)}

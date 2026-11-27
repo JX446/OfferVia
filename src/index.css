@@ -133,6 +133,24 @@ a { color: inherit; text-decoration: none; }
   clip: rect(0,0,0,0); white-space: nowrap; border: 0;
 }
 
+/* Mastery toggle shared by all three views */
+.pass-btn {
+  margin-left: auto;
+  padding: 9px 16px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 500;
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-3);
+}
+.pass-btn:hover { color: var(--accent); border-color: var(--accent-line); }
+.pass-btn.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
 /* Markdown output from AI */
 .ai-result-body h2,
 .ai-result-body h3,

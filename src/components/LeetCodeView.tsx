@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import Editor from '@monaco-editor/react'
-import { problems } from '../data/leetcode'
 import type { Difficulty } from '../data/leetcode'
+import type { Library } from '../services/library'
 import { judgeCode, hintForProblem } from '../services/ai'
+import { subscribeProgress, getProgressSnapshot, togglePassed, markPracticed } from '../services/progress'
 import type { Theme } from '../theme'
 import { renderMarkdown } from '../utils/markdown'
 import './LeetCodeView.css'
@@ -61,10 +62,13 @@ const MONACO_THEMES: Record<Theme, string> = {
 interface Props {
   problemId: number
   theme: Theme
+  library: Library
 }
 
-export default function LeetCodeView({ problemId, theme }: Props) {
-  const problem = problems.find(p => p.id === problemId) ?? problems[0]
+export default function LeetCodeView({ problemId, theme, library }: Props) {
+  const problem = library.leetcode.find(p => p.id === problemId) ?? library.leetcode[0]
+  const progress = useSyncExternalStore(subscribeProgress, getProgressSnapshot)
+  const passed = progress[`leetcode:${problem.id}`] === 'passed'
 
   const [showSolution, setShowSolution] = useState(false)
   const [showHint, setShowHint] = useState(false)
@@ -101,6 +105,7 @@ export default function LeetCodeView({ problemId, theme }: Props) {
     try {
       const result = await judgeCode(problem.titleZh, problem.description, code, lang)
       setAiResult(result)
+      markPracticed('leetcode', problem.id)
     } catch (e) {
       setAiError((e as Error).message)
     } finally {
@@ -247,6 +252,12 @@ export default function LeetCodeView({ problemId, theme }: Props) {
             className="reset-btn"
             onClick={() => { setCode(DEFAULT_CODE[lang]); setAiResult(''); setAiError('') }}
           >重置代码</button>
+          <button
+            className={`pass-btn ${passed ? 'active' : ''}`}
+            onClick={() => togglePassed('leetcode', problem.id)}
+          >
+            {passed ? '✓ 已通过' : '标记为已通过'}
+          </button>
         </div>
       </div>
 
