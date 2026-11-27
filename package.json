@@ -33,7 +33,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -43,15 +45,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "OfferVia"
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "JX446",
-        "repo": "OfferVia",
-        "releaseType": "release"
-      }
-    ]
+    }
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

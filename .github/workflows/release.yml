@@ -38,16 +38,20 @@ jobs:
         run: npm run build
 
       - name: Package Windows app
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
-        run: |
-          if ($env:IS_TAG -eq 'true') {
-            npx electron-builder --win --publish always
-          } else {
-            npx electron-builder --win --publish never
-          }
+        run: npx electron-builder --win --publish never
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: OfferVia ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
