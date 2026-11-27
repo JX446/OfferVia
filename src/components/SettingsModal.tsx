@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { getConfig, saveConfig, getDefaultBaseUrl, getDefaultModel } from '../services/config'
-import type { AiConfig, Provider } from '../services/config'
+import type { AiConfig } from '../services/config'
 import { fetchModels } from '../services/models'
 import { detectProvider } from '../services/detect'
 import { isDesktop } from '../services/http'
@@ -37,7 +37,6 @@ export default function SettingsModal({ onClose }: Props) {
   const [modelsError, setModelsError] = useState('')
   const [modelQuery, setModelQuery] = useState('')
   const [detecting, setDetecting] = useState(false)
-  const [detected, setDetected] = useState<Provider | null>(null)
   const pressedOnOverlay = useRef(false)
 
   useEffect(() => {
@@ -65,7 +64,6 @@ export default function SettingsModal({ onClose }: Props) {
       const provider = await detectProvider(current.baseUrl, current.apiKey)
       if (!provider) return current
 
-      setDetected(provider)
       if (provider === current.provider) return current
 
       const otherPresets = provider === 'anthropic' ? OPENAI_MODELS : ANTHROPIC_MODELS
@@ -134,20 +132,6 @@ export default function SettingsModal({ onClose }: Props) {
               当前是浏览器环境，受跨域（CORS）限制，部分接口无法直接访问。建议使用桌面客户端。
             </div>
           )}
-
-          <div className="setting-group">
-            <label className="setting-label">API 格式</label>
-            <div className={`format-status ${detecting ? 'busy' : detected ? 'ok' : ''}`}>
-              <span className="format-dot" />
-              <span>
-                {detecting
-                  ? '正在识别接口格式…'
-                  : detected
-                    ? `已自动识别为 ${detected === 'anthropic' ? 'Anthropic' : 'OpenAI 兼容'} 格式`
-                    : '填写 Base URL 和 API Key 后，获取模型或保存时自动识别'}
-              </span>
-            </div>
-          </div>
 
           <div className="setting-group">
             <label className="setting-label" htmlFor="base-url">Base URL</label>

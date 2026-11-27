@@ -37,12 +37,11 @@
 
 | 设置项 | 说明 |
 |--------|------|
-| API 格式 | **无需选择**，根据 Base URL 和 Key 自动识别是 Anthropic 还是 OpenAI 格式 |
 | Base URL | 填域名即可，带不带 `/v1` 都能正确拼接；兼容代理和第三方接口 |
 | API Key | 仅存本地 `localStorage`，不上传 |
 | 模型选择 | 点「从接口获取」自动拉取该 Key 实际可用的模型列表（支持搜索过滤），也可手动输入 |
 
-**格式自动识别**的作用方式：先看地址特征（含 `/anthropic` 或 `anthropic.` 判定为 Anthropic，含 `openai`/`azure`/`openrouter` 判定为 OpenAI），无法判断时向 `/v1/messages` 和 `/v1/chat/completions` 各发一个探测请求（使用不存在的模型名，返回 400 即说明该路由存在，不产生生成开销），据此确定格式。
+接口格式（Anthropic / OpenAI）在后台自动识别，无需选择或配置：先看地址特征（含 `/anthropic` 或 `anthropic.` 判定为 Anthropic，含 `openai`/`azure`/`openrouter` 判定为 OpenAI），无法判断时向 `/v1/messages` 和 `/v1/chat/completions` 各发一个探测请求（使用不存在的模型名，返回 400 即说明该路由存在，不产生生成开销），识别结果随配置保存。
 
 模型列表通过 `/v1/models` 端点获取，Anthropic 与 OpenAI 两种格式均已适配；返回结果有几十上百个模型时会自动出现搜索框，获取后默认选中列表第一个模型。
 
