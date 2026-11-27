@@ -13,16 +13,23 @@ const MAX_TOKENS = 4096
 
 const FORMAT_RULE = '\n输出使用 Markdown；公式请用纯文本或代码块表达，不要使用 LaTeX 语法（如 \\( \\)、\\[ \\]、$）。'
 
-async function callAI(messages: AiMessage[], systemPrompt: string): Promise<string> {
+// A full question bank dump is long, so imports get a larger budget.
+const IMPORT_MAX_TOKENS = 8192
+
+async function callAI(
+  messages: AiMessage[],
+  systemPrompt: string,
+  maxTokens: number = MAX_TOKENS,
+): Promise<string> {
   const cfg = getConfig()
   if (!cfg.apiKey) throw new Error('请先在设置中填写 API Key')
 
   return cfg.provider === 'anthropic'
-    ? callAnthropic(cfg, messages, systemPrompt)
-    : callOpenAI(cfg, messages, systemPrompt)
+    ? callAnthropic(cfg, messages, systemPrompt, maxTokens)
+    : callOpenAI(cfg, messages, systemPrompt, maxTokens)
 }
 
-async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: string): Promise<string> {
+async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: string, maxTokens: number): Promise<string> {
   const url = buildUrl(cfg.baseUrl, '/v1/messages')
   const res = await httpRequest({
     url,
@@ -35,7 +42,7 @@ async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: strin
     },
     body: JSON.stringify({
       model: cfg.model,
-      max_tokens: MAX_TOKENS,
+      max_tokens: maxTokens,
       system,
       messages,
     }),
@@ -59,7 +66,7 @@ async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: strin
   return text
 }
 
-async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string): Promise<string> {
+async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string, maxTokens: number): Promise<string> {
   const url = buildUrl(cfg.baseUrl, '/v1/chat/completions')
   const res = await httpRequest({
     url,
@@ -70,7 +77,7 @@ async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string):
     },
     body: JSON.stringify({
       model: cfg.model,
-      max_tokens: MAX_TOKENS,
+      max_tokens: maxTokens,
       messages: [
         { role: 'system', content: system },
         ...messages,
@@ -140,67 +147,91 @@ export async function evaluateBagu(question: string, userAnswer: string): Promis
   return callAI([{ role: 'user', content: prompt }], system)
 }
 
-export async function parseDocumentToProblems(
-  kind: 'leetcode' | 'bagu' | 'brainteaser',
-  content: string,
-): Promise<unknown[]> {
-  const schemas: Record<typeof kind, string> = {
-    leetcode: `每题字段：
-- title: 英文标题（无则用中文）
-- titleZh: 中文标题
-- difficulty: "Easy" | "Medium" | "Hard"
-- tags: 字符串数组，如 ["数组","动态规划"]
-- description: 完整题目描述（保留原意）
-- examples: 数组，每项 {"input":"...","output":"...","explanation":"可选"}
-- hint: 一句话解题思路提示
-- solution: 参考代码（TypeScript）`,
-    bagu: `每题字段：
-- category: 技术分类，如 "Transformer"、"RAG"
-- question: 面试问题
-- answer: 参考答案（保留原文要点，可用 Markdown）
-- keyPoints: 字符串数组，3-5 个考察要点
-- difficulty: "junior" | "mid" | "senior"`,
-    brainteaser: `每题字段：
-- category: 分类，如 "逻辑推理"、"概率推理"
-- question: 题目
-- hint: 引导性提示（不直接给答案）
-- answer: 完整解析（可用 Markdown）
-- difficulty: "easy" | "medium" | "hard"`,
-  }
+export interface ParsedLibrary {
+  leetcode: unknown[]
+  bagu: unknown[]
+  brainteaser: unknown[]
+}
 
-  const system = `你是一个题库整理助手。从用户提供的文档中提取面试题目，输出严格的 JSON 数组，不要包含任何解释、前言或 Markdown 代码块标记。如果文档中没有可提取的题目，输出 []。${FORMAT_RULE}`
-  const prompt = `请从下面的文档中提取${kind === 'leetcode' ? '算法题' : kind === 'bagu' ? '技术面试八股题' : '智力题'}。
+export async function parseDocument(content: string): Promise<ParsedLibrary> {
+  const system = `你是一个题库整理助手，能把混杂的面试资料按题型分类整理。只输出严格的 JSON 对象，不要任何解释、前言或 Markdown 代码块标记。${FORMAT_RULE}`
 
-${schemas[kind]}
+  const prompt = `请从下面的文档中提取全部题目，并自行判断每题属于哪一类：
 
-输出格式：JSON 数组，形如 [{"字段": "值"}, ...]
+- leetcode：算法编程题。特征是给出输入/输出要求、要求写代码解决问题、涉及数组/链表/树/图/动态规划等。
+- bagu：技术知识问答题。特征是考察概念、原理、机制（如 Transformer、RAG、微调、网络协议等），通常有问有答。
+- brainteaser：智力题。特征是逻辑推理、数学谜语、概率悖论、估算题，通常不涉及写代码。
+
+字段规范：
+
+leetcode 每题：
+{"title":"英文标题","titleZh":"中文标题","difficulty":"Easy|Medium|Hard","tags":["数组"],"description":"完整描述","examples":[{"input":"...","output":"...","explanation":"可选"}],"hint":"一句话思路","solution":"TypeScript 参考代码"}
+
+bagu 每题：
+{"category":"技术分类","question":"问题","answer":"参考答案（可含 Markdown）","keyPoints":["要点"],"difficulty":"junior|mid|senior"}
+
+brainteaser 每题：
+{"category":"分类","question":"题目","hint":"引导提示","answer":"完整解析","difficulty":"easy|medium|hard"}
+
+输出格式（三个键都必须存在，没有题目的类型输出空数组）：
+{"leetcode":[...],"bagu":[...],"brainteaser":[...]}
 
 文档内容：
 """
 ${content.slice(0, 40000)}
 """`
 
-  const raw = await callAI([{ role: 'user', content: prompt }], system)
-  return extractJsonArray(raw)
+  const raw = await callAI([{ role: 'user', content: prompt }], system, IMPORT_MAX_TOKENS)
+  return extractParsedLibrary(raw)
 }
 
-function extractJsonArray(raw: string): unknown[] {
+function extractParsedLibrary(raw: string): ParsedLibrary {
   const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
-  const start = cleaned.indexOf('[')
-  const end = cleaned.lastIndexOf(']')
+  const start = cleaned.indexOf('{')
+  const end = cleaned.lastIndexOf('}')
   if (start === -1 || end === -1 || end < start) {
-    throw new Error('AI 未能返回可解析的题目列表，请确认文档内容或更换模型重试')
+    throw new Error('AI 未能返回可解析的题目结构，请确认文档内容或更换模型重试')
   }
+
   let parsed: unknown
   try {
     parsed = JSON.parse(cleaned.slice(start, end + 1))
   } catch {
-    throw new Error('AI 返回的 JSON 格式有误，请重试')
+    throw new Error(
+      cleaned.endsWith('}')
+        ? 'AI 返回的 JSON 格式有误，请重试或更换模型'
+        : 'AI 输出被截断，文档题目过多。请分批导入，或换用上下文更长的模型',
+    )
   }
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error('未能从文档中提取到任何题目')
+
+  const obj = (parsed ?? {}) as Record<string, unknown>
+  // Models sometimes return bare strings instead of objects; keep the title so
+  // the item is still importable.
+  const list = (v: unknown, kind: 'leetcode' | 'bagu' | 'brainteaser'): unknown[] => {
+    if (!Array.isArray(v)) return []
+    return v
+      .map(x => {
+        if (typeof x === 'string') {
+          const text = x.trim()
+          if (!text) return null
+          return kind === 'leetcode'
+            ? { title: text, titleZh: text, description: text }
+            : { question: text }
+        }
+        return x && typeof x === 'object' ? x : null
+      })
+      .filter((x): x is object => x !== null)
   }
-  return parsed
+
+  const result: ParsedLibrary = {
+    leetcode: list(obj.leetcode, 'leetcode'),
+    bagu: list(obj.bagu, 'bagu'),
+    brainteaser: list(obj.brainteaser, 'brainteaser'),
+  }
+
+  const total = result.leetcode.length + result.bagu.length + result.brainteaser.length
+  if (total === 0) throw new Error('未能从文档中提取到任何题目')
+  return result
 }
 
 export async function evaluateBrainTeaser(question: string, userAnswer: string): Promise<string> {

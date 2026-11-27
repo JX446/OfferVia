@@ -1,35 +1,34 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Tab } from '../App'
-import { parseDocumentToProblems } from '../services/ai'
+import { parseDocument } from '../services/ai'
+import type { ParsedLibrary } from '../services/ai'
 import { importItems } from '../services/library'
 import './ImportModal.css'
 
 interface Props {
-  defaultTab: Tab
   onClose: () => void
-  onImported: (tab: Tab, count: number) => void
+  onImported: (counts: Record<Tab, number>) => void
 }
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'leetcode', label: 'LeetCode' },
+const GROUPS: { id: Tab; label: string }[] = [
+  { id: 'leetcode', label: 'LeetCode 算法题' },
   { id: 'bagu', label: 'LLM 八股' },
   { id: 'brainteaser', label: '智力题' },
 ]
 
 function titleOf(tab: Tab, item: unknown): string {
   const o = item as Record<string, unknown>
-  if (tab === 'leetcode') return String(o.titleZh ?? o.title ?? '未命名')
-  return String(o.question ?? '未命名')
+  const raw = tab === 'leetcode' ? (o.titleZh ?? o.title) : o.question
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : '未命名'
 }
 
-export default function ImportModal({ defaultTab, onClose, onImported }: Props) {
-  const [tab, setTab] = useState<Tab>(defaultTab)
+export default function ImportModal({ onClose, onImported }: Props) {
   const [fileName, setFileName] = useState('')
   const [content, setContent] = useState('')
   const [parsing, setParsing] = useState(false)
   const [error, setError] = useState('')
-  const [parsed, setParsed] = useState<unknown[] | null>(null)
+  const [parsed, setParsed] = useState<ParsedLibrary | null>(null)
   const pressedOnOverlay = useRef(false)
 
   useEffect(() => {
@@ -37,6 +36,11 @@ export default function ImportModal({ defaultTab, onClose, onImported }: Props) 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  const total = useMemo(
+    () => (parsed ? parsed.leetcode.length + parsed.bagu.length + parsed.brainteaser.length : 0),
+    [parsed],
+  )
 
   function handleFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -61,8 +65,7 @@ export default function ImportModal({ defaultTab, onClose, onImported }: Props) 
     setError('')
     setParsed(null)
     try {
-      const items = await parseDocumentToProblems(tab, content)
-      setParsed(items)
+      setParsed(await parseDocument(content))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -72,8 +75,12 @@ export default function ImportModal({ defaultTab, onClose, onImported }: Props) 
 
   function handleImport() {
     if (!parsed) return
-    const count = importItems(tab, parsed)
-    onImported(tab, count)
+    const counts: Record<Tab, number> = {
+      leetcode: importItems('leetcode', parsed.leetcode),
+      bagu: importItems('bagu', parsed.bagu),
+      brainteaser: importItems('brainteaser', parsed.brainteaser),
+    }
+    onImported(counts)
     onClose()
   }
 
@@ -98,19 +105,6 @@ export default function ImportModal({ defaultTab, onClose, onImported }: Props) 
 
         <div className="modal-body">
           <div className="setting-group">
-            <label className="setting-label">导入到</label>
-            <div className="import-tabs">
-              {TABS.map(t => (
-                <button
-                  key={t.id}
-                  className={`import-tab ${tab === t.id ? 'active' : ''}`}
-                  onClick={() => { setTab(t.id); setParsed(null) }}
-                >{t.label}</button>
-              ))}
-            </div>
-          </div>
-
-          <div className="setting-group">
             <label className="setting-label">文档内容</label>
             <div className="file-row">
               <label className="file-pick">
@@ -127,7 +121,7 @@ export default function ImportModal({ defaultTab, onClose, onImported }: Props) 
               rows={7}
             />
             <p className="setting-desc">
-              AI 会从内容中提取题目并整理成结构化题库，超出 4 万字符的部分会被截断
+              AI 会自动区分算法题、八股题和智力题并分别归类，超出 4 万字符的部分会被截断
             </p>
           </div>
 
@@ -137,20 +131,34 @@ export default function ImportModal({ defaultTab, onClose, onImported }: Props) 
             <div className="import-preview">
               <div className="preview-head">
                 <span className="section-label">解析结果</span>
-                <span className="preview-count">{parsed.length} 道题</span>
+                <span className="preview-count">共 {total} 道题</span>
               </div>
-              <ul className="preview-list">
-                {parsed.map((item, i) => (
-                  <li key={i}>{titleOf(tab, item)}</li>
-                ))}
-              </ul>
+              <div className="preview-groups">
+                {GROUPS.map(g => {
+                  const items = parsed[g.id]
+                  if (items.length === 0) return null
+                  return (
+                    <div key={g.id} className="preview-group">
+                      <div className="preview-group-head">
+                        <span className="preview-group-name">{g.label}</span>
+                        <span className="preview-group-count">{items.length}</span>
+                      </div>
+                      <ul className="preview-list">
+                        {items.map((item, i) => (
+                          <li key={i}>{titleOf(g.id, item)}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           )}
 
           <div className="modal-actions">
             <button className="modal-cancel" onClick={onClose}>取消</button>
             {parsed ? (
-              <button className="modal-save" onClick={handleImport}>导入 {parsed.length} 道题</button>
+              <button className="modal-save" onClick={handleImport}>导入 {total} 道题</button>
             ) : (
               <button className="modal-save" onClick={handleParse} disabled={parsing}>
                 {parsing ? '解析中…' : 'AI 解析'}

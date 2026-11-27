@@ -31,15 +31,19 @@ export default function App() {
     applyTheme(theme)
   }, [theme])
 
-  function handleImported(importedTab: Tab, count: number) {
-    setTab(importedTab)
-    const list = importedTab === 'leetcode'
+  function handleImported(counts: Record<Tab, number>) {
+    const order: Tab[] = ['leetcode', 'bagu', 'brainteaser']
+    const target = order.find(t => counts[t] > 0)
+    if (!target) return
+
+    setTab(target)
+    const list = target === 'leetcode'
       ? library.leetcode
-      : importedTab === 'bagu'
+      : target === 'bagu'
         ? library.bagu
         : library.brainteaser
-    const firstNew = list.filter(item => isCustomId(item.id)).slice(-count)[0]
-    if (firstNew) setSelected(prev => ({ ...prev, [importedTab]: firstNew.id }))
+    const firstNew = list.filter(item => isCustomId(item.id)).slice(-counts[target])[0]
+    if (firstNew) setSelected(prev => ({ ...prev, [target]: firstNew.id }))
   }
 
   return (
@@ -66,7 +70,6 @@ export default function App() {
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {showImport && (
         <ImportModal
-          defaultTab={tab}
           onClose={() => setShowImport(false)}
           onImported={handleImported}
         />
