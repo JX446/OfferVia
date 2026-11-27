@@ -1,5 +1,8 @@
-const { app, BrowserWindow, ipcMain, net } = require('electron')
+const { app, BrowserWindow, Menu, ipcMain, nativeTheme, net } = require('electron')
 const path = require('path')
+
+Menu.setApplicationMenu(null)
+nativeTheme.themeSource = 'dark'
 
 const REQUEST_TIMEOUT_MS = 120000
 
@@ -72,6 +75,15 @@ function createWindow() {
   if (process.argv.includes('--dev')) {
     win.loadURL('http://localhost:5173')
     win.webContents.openDevTools()
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return
+      const inspect = input.key === 'F12'
+        || (input.control && input.shift && input.key.toLowerCase() === 'i')
+      if (inspect) {
+        win.webContents.toggleDevTools()
+        event.preventDefault()
+      }
+    })
   } else {
     win.loadFile(path.join(__dirname, '../dist/index.html'))
   }
