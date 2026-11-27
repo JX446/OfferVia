@@ -10,7 +10,7 @@ export interface LeetCodeProblem {
   description: string
   examples: { input: string; output: string; explanation?: string }[]
   hint: string
-  solution: string
+  solutions: Record<string, string>
 }
 
 export const problems: LeetCodeProblem[] = [
@@ -26,7 +26,7 @@ export const problems: LeetCodeProblem[] = [
       { input: 'nums = [3,2,4], target = 6', output: '[1,2]' },
     ],
     hint: '用哈希表存储已遍历的数，查找 target - num 是否存在。',
-    solution: `function twoSum(nums: number[], target: number): number[] {
+    solutions: { TypeScript: `function twoSum(nums: number[], target: number): number[] {
   const map = new Map<number, number>();
   for (let i = 0; i < nums.length; i++) {
     const complement = target - nums[i];
@@ -35,6 +35,14 @@ export const problems: LeetCodeProblem[] = [
   }
   return [];
 }`,
+      Python: `def two_sum(nums: list[int], target: int) -> list[int]:
+    seen = {}
+    for i, num in enumerate(nums):
+        complement = target - num
+        if complement in seen:
+            return [seen[complement], i]
+        seen[num] = i
+    return []` },
   },
   {
     id: 3,
@@ -48,7 +56,7 @@ export const problems: LeetCodeProblem[] = [
       { input: 's = "bbbbb"', output: '1' },
     ],
     hint: '滑动窗口：用 Set 记录窗口内字符，右指针扩张，遇重复则左指针右移。',
-    solution: `function lengthOfLongestSubstring(s: string): number {
+    solutions: { TypeScript: `function lengthOfLongestSubstring(s: string): number {
   const set = new Set<string>();
   let left = 0, max = 0;
   for (let right = 0; right < s.length; right++) {
@@ -58,6 +66,16 @@ export const problems: LeetCodeProblem[] = [
   }
   return max;
 }`,
+      Python: `def length_of_longest_substring(s: str) -> int:
+    seen = set()
+    left = best = 0
+    for right, ch in enumerate(s):
+        while ch in seen:
+            seen.remove(s[left])
+            left += 1
+        seen.add(ch)
+        best = max(best, right - left + 1)
+    return best` },
   },
   {
     id: 21,
@@ -71,7 +89,7 @@ export const problems: LeetCodeProblem[] = [
       { input: 'l1 = [], l2 = []', output: '[]' },
     ],
     hint: '用虚拟头节点，逐步比较两链表头部，小的接上并后移。',
-    solution: `function mergeTwoLists(l1: ListNode | null, l2: ListNode | null): ListNode | null {
+    solutions: { TypeScript: `function mergeTwoLists(l1: ListNode | null, l2: ListNode | null): ListNode | null {
   const dummy = new ListNode(0);
   let cur = dummy;
   while (l1 && l2) {
@@ -82,6 +100,17 @@ export const problems: LeetCodeProblem[] = [
   cur.next = l1 ?? l2;
   return dummy.next;
 }`,
+      Python: `def merge_two_lists(l1, l2):
+    dummy = ListNode(0)
+    cur = dummy
+    while l1 and l2:
+        if l1.val <= l2.val:
+            cur.next, l1 = l1, l1.next
+        else:
+            cur.next, l2 = l2, l2.next
+        cur = cur.next
+    cur.next = l1 or l2
+    return dummy.next` },
   },
   {
     id: 42,
@@ -95,7 +124,7 @@ export const problems: LeetCodeProblem[] = [
       { input: 'height = [4,2,0,3,2,5]', output: '9' },
     ],
     hint: '双指针法：左右指针向内收缩，维护 maxLeft/maxRight，当前能存水量 = min(maxL, maxR) - height[i]。',
-    solution: `function trap(height: number[]): number {
+    solutions: { TypeScript: `function trap(height: number[]): number {
   let left = 0, right = height.length - 1;
   let maxL = 0, maxR = 0, water = 0;
   while (left < right) {
@@ -109,6 +138,19 @@ export const problems: LeetCodeProblem[] = [
   }
   return water;
 }`,
+      Python: `def trap(height: list[int]) -> int:
+    left, right = 0, len(height) - 1
+    max_left = max_right = water = 0
+    while left < right:
+        if height[left] < height[right]:
+            max_left = max(max_left, height[left])
+            water += max_left - height[left]
+            left += 1
+        else:
+            max_right = max(max_right, height[right])
+            water += max_right - height[right]
+            right -= 1
+    return water` },
   },
   {
     id: 46,
@@ -121,7 +163,7 @@ export const problems: LeetCodeProblem[] = [
       { input: 'nums = [1,2,3]', output: '[[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]' },
     ],
     hint: '回溯：每层选一个未用的数加入路径，递归直到路径长度等于数组长度。',
-    solution: `function permute(nums: number[]): number[][] {
+    solutions: { TypeScript: `function permute(nums: number[]): number[][] {
   const res: number[][] = [];
   const used = new Array(nums.length).fill(false);
   function bt(path: number[]) {
@@ -136,6 +178,25 @@ export const problems: LeetCodeProblem[] = [
   bt([]);
   return res;
 }`,
+      Python: `def permute(nums: list[int]) -> list[list[int]]:
+    res, path = [], []
+    used = [False] * len(nums)
+
+    def backtrack():
+        if len(path) == len(nums):
+            res.append(path[:])
+            return
+        for i, num in enumerate(nums):
+            if used[i]:
+                continue
+            used[i] = True
+            path.append(num)
+            backtrack()
+            path.pop()
+            used[i] = False
+
+    backtrack()
+    return res` },
   },
   {
     id: 102,
@@ -148,7 +209,7 @@ export const problems: LeetCodeProblem[] = [
       { input: 'root = [3,9,20,null,null,15,7]', output: '[[3],[9,20],[15,7]]' },
     ],
     hint: '用队列 BFS，每次记录当前层节点数，遍历完一层后将结果存入答案。',
-    solution: `function levelOrder(root: TreeNode | null): number[][] {
+    solutions: { TypeScript: `function levelOrder(root: TreeNode | null): number[][] {
   if (!root) return [];
   const res: number[][] = [];
   const queue = [root];
@@ -165,6 +226,24 @@ export const problems: LeetCodeProblem[] = [
   }
   return res;
 }`,
+      Python: `from collections import deque
+
+
+def level_order(root) -> list[list[int]]:
+    if not root:
+        return []
+    res, queue = [], deque([root])
+    while queue:
+        level = []
+        for _ in range(len(queue)):
+            node = queue.popleft()
+            level.append(node.val)
+            if node.left:
+                queue.append(node.left)
+            if node.right:
+                queue.append(node.right)
+        res.append(level)
+    return res` },
   },
   {
     id: 200,
@@ -177,7 +256,7 @@ export const problems: LeetCodeProblem[] = [
       { input: 'grid = [["1","1","1","1","0"],["1","1","0","1","0"],["1","1","0","0","0"],["0","0","0","0","0"]]', output: '1' },
     ],
     hint: 'DFS：遍历每个格子，遇到 "1" 则 DFS 把相连陆地都标为 "0"，计数加一。',
-    solution: `function numIslands(grid: string[][]): number {
+    solutions: { TypeScript: `function numIslands(grid: string[][]): number {
   let count = 0;
   function dfs(r: number, c: number) {
     if (r < 0 || c < 0 || r >= grid.length || c >= grid[0].length || grid[r][c] !== '1') return;
@@ -189,6 +268,25 @@ export const problems: LeetCodeProblem[] = [
       if (grid[r][c] === '1') { dfs(r, c); count++; }
   return count;
 }`,
+      Python: `def num_islands(grid: list[list[str]]) -> int:
+    rows, cols = len(grid), len(grid[0])
+
+    def dfs(r, c):
+        if r < 0 or c < 0 or r >= rows or c >= cols or grid[r][c] != "1":
+            return
+        grid[r][c] = "0"
+        dfs(r + 1, c)
+        dfs(r - 1, c)
+        dfs(r, c + 1)
+        dfs(r, c - 1)
+
+    count = 0
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == "1":
+                dfs(r, c)
+                count += 1
+    return count` },
   },
   {
     id: 300,
@@ -201,7 +299,7 @@ export const problems: LeetCodeProblem[] = [
       { input: 'nums = [10,9,2,5,3,7,101,18]', output: '4', explanation: '[2,3,7,101]' },
     ],
     hint: 'DP：dp[i] = 以 nums[i] 结尾的 LIS 长度。或用贪心+二分达到 O(n log n)。',
-    solution: `function lengthOfLIS(nums: number[]): number {
+    solutions: { TypeScript: `function lengthOfLIS(nums: number[]): number {
   const tails: number[] = [];
   for (const num of nums) {
     let lo = 0, hi = tails.length;
@@ -213,5 +311,17 @@ export const problems: LeetCodeProblem[] = [
   }
   return tails.length;
 }`,
+      Python: `from bisect import bisect_left
+
+
+def length_of_lis(nums: list[int]) -> int:
+    tails = []
+    for num in nums:
+        i = bisect_left(tails, num)
+        if i == len(tails):
+            tails.append(num)
+        else:
+            tails[i] = num
+    return len(tails)` },
   },
 ]

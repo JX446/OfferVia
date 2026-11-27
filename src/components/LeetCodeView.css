@@ -67,6 +67,26 @@
 .solution-block { background: var(--accent-tint); border: 1px solid var(--accent-soft-2); }
 .reveal-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
 
+.solution-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.solution-editor {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--code-bg);
+}
+
+.solution-empty {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
 .code-block {
   background: var(--bg);
   border: 1px solid var(--border);

@@ -12,7 +12,7 @@ export const llmCodeProblems: LeetCodeProblem[] = [
       { input: 'x: (2, 10, 512), num_heads=8', output: '(2, 10, 512)', explanation: '输出与输入形状一致' },
     ],
     hint: '先线性投影出 Q/K/V，再 reshape 成 (B, h, T, d_k) 并转置，算完注意力后再转置回来拼接。注意 d_k = d_model / h。',
-    solution: `import math
+    solutions: { Python: `import math
 import torch
 import torch.nn as nn
 
@@ -49,7 +49,7 @@ class MultiHeadAttention(nn.Module):
         out = attn @ v  # (B, h, T, d_k)
 
         out = out.transpose(1, 2).contiguous().view(B, T, self.d_model)
-        return self.W_o(out)`,
+        return self.W_o(out)` },
   },
   {
     id: 1002,
@@ -62,7 +62,7 @@ class MultiHeadAttention(nn.Module):
       { input: 'x: (1, 4, 64), is_causal=True', output: '第 i 个位置的输出只依赖位置 0..i' },
     ],
     hint: '用 torch.triu 构造上三角布尔掩码，把未来位置置为 -inf。注意 scale 用 1/sqrt(d_k)。',
-    solution: `import math
+    solutions: { Python: `import math
 import torch
 import torch.nn as nn
 
@@ -96,7 +96,7 @@ class CausalSelfAttention(nn.Module):
         y = att @ v
 
         y = y.transpose(1, 2).contiguous().view(B, T, C)
-        return self.proj(y)`,
+        return self.proj(y)` },
   },
   {
     id: 1003,
@@ -109,7 +109,7 @@ class CausalSelfAttention(nn.Module):
       { input: 'Linear(512, 512), rank=8, alpha=16', output: '可训练参数 = 8×512 + 512×8 = 8192' },
     ],
     hint: '原始层 requires_grad=False；A 形状 (r, in)，B 形状 (out, r)；缩放系数是 alpha / rank。',
-    solution: `import math
+    solutions: { Python: `import math
 import torch
 import torch.nn as nn
 
@@ -140,7 +140,7 @@ def apply_lora(module: nn.Module, targets=("q_proj", "v_proj"), rank=8, alpha=16
         if isinstance(child, nn.Linear) and name in targets:
             setattr(module, name, LoRALinear(child, rank, alpha))
         else:
-            apply_lora(child, targets, rank, alpha)`,
+            apply_lora(child, targets, rank, alpha)` },
   },
   {
     id: 1004,
@@ -153,7 +153,7 @@ def apply_lora(module: nn.Module, targets=("q_proj", "v_proj"), rank=8, alpha=16
       { input: 'x: (2, 8, 256)', output: '(2, 8, 256)', explanation: '两种归一化都不改变形状' },
     ],
     hint: '方差用 unbiased=False（有偏估计）；RMSNorm 没有 beta 也没有减均值。',
-    solution: `import torch
+    solutions: { Python: `import torch
 import torch.nn as nn
 
 
@@ -178,7 +178,7 @@ class RMSNorm(nn.Module):
 
     def forward(self, x):
         rms = torch.sqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps)
-        return self.gamma * (x / rms)`,
+        return self.gamma * (x / rms)` },
   },
   {
     id: 1005,
@@ -191,7 +191,7 @@ class RMSNorm(nn.Module):
       { input: 'prompt_len=5, 继续生成 3 个 token', output: '每步 attention 计算量从 O(T²) 降为 O(T)' },
     ],
     hint: '缓存形状 (B, h, max_len, d_k)，用 cache_len 记录已写入长度；新 token 的 K/V 追加到尾部，attention 的 query 只有 1 个位置。',
-    solution: `import math
+    solutions: { Python: `import math
 import torch
 import torch.nn as nn
 
@@ -235,7 +235,7 @@ class CachedAttention(nn.Module):
         att = torch.softmax(att, dim=-1)
         y = att @ V
         y = y.transpose(1, 2).contiguous().view(B, T, C)
-        return self.proj(y)`,
+        return self.proj(y)` },
   },
   {
     id: 1006,
@@ -248,7 +248,7 @@ class CachedAttention(nn.Module):
       { input: 'ratio=[0.8, 1.5], adv=[1, 1], eps=0.2', output: 'surr1=[0.8,1.5], surr2=[0.8,1.2] → 取 min 后 [0.8,1.2]' },
     ],
     hint: 'ratio = exp(new_logp - old_logp)；目标是 min(ratio·A, clip(ratio, 1-ε, 1+ε)·A)，取负号做梯度下降；advantage 通常要标准化。',
-    solution: `import torch
+    solutions: { Python: `import torch
 
 
 def ppo_update(
@@ -281,6 +281,6 @@ def ppo_update(
         optimizer.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
-        optimizer.step()`,
+        optimizer.step()` },
   },
 ]

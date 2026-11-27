@@ -11,6 +11,7 @@
 ### 📐 LeetCode 算法题库
 - 内置 Monaco 编辑器，支持 TypeScript、JavaScript、Python、Java、C++ 五种语言
 - 分步揭示：提示 → 参考题解
+- 题解支持多语言，可切换语言查看，代码带语法高亮（内置题目提供 TypeScript + Python）
 - **AI 判题**：从正确性、时间/空间复杂度、代码质量、改进建议五个维度评分
 - **AI 提示**：引导性提示，不直接给答案
 

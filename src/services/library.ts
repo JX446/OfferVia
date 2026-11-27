@@ -113,6 +113,17 @@ function normalizeLeetCode(raw: unknown): Omit<LeetCodeProblem, 'id'> {
         }
       })
     : []
+  const solutions: Record<string, string> = {}
+  if (o.solutions && typeof o.solutions === 'object' && !Array.isArray(o.solutions)) {
+    for (const [key, value] of Object.entries(o.solutions as Record<string, unknown>)) {
+      if (typeof value === 'string' && value.trim()) solutions[key.trim()] = value
+    }
+  }
+  // Older entries and some model responses use a single `solution` string.
+  if (Object.keys(solutions).length === 0 && typeof o.solution === 'string' && o.solution.trim()) {
+    solutions.TypeScript = o.solution
+  }
+
   const title = str(o.title, str(o.titleZh, '未命名'))
   return {
     title,
@@ -122,7 +133,7 @@ function normalizeLeetCode(raw: unknown): Omit<LeetCodeProblem, 'id'> {
     description: str(o.description),
     examples,
     hint: str(o.hint),
-    solution: str(o.solution),
+    solutions,
   }
 }
 

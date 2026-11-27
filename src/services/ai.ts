@@ -169,7 +169,9 @@ export async function parseDocument(content: string): Promise<ParsedLibrary> {
 字段规范：
 
 leetcode 与 llmcode 每题（同一结构）：
-{"title":"英文标题","titleZh":"中文标题","difficulty":"Easy|Medium|Hard","tags":["标签"],"description":"完整描述","examples":[{"input":"...","output":"...","explanation":"可选"}],"hint":"一句话思路","solution":"参考代码（leetcode 用 TypeScript，llmcode 用 Python/PyTorch）"}
+{"title":"英文标题","titleZh":"中文标题","difficulty":"Easy|Medium|Hard","tags":["标签"],"description":"完整描述","examples":[{"input":"...","output":"...","explanation":"可选"}],"hint":"一句话思路","solutions":{"语言名":"参考代码"}}
+
+solutions 是"语言名 → 代码"的对象，语言名用 TypeScript / Python / Java / JavaScript / C++。leetcode 题请提供 TypeScript（如内容允许也给出 Python），llmcode 题用 Python。
 
 bagu 每题：
 {"category":"技术分类","question":"问题","answer":"参考答案（可含 Markdown）","keyPoints":["要点"],"difficulty":"junior|mid|senior"}

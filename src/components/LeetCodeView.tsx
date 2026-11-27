@@ -1,5 +1,6 @@
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import Editor from '@monaco-editor/react'
+import type { Monaco } from '@monaco-editor/react'
 import type { Difficulty, LeetCodeProblem } from '../data/leetcode'
 import type { Tab } from '../App'
 import { judgeCode, hintForProblem } from '../services/ai'
@@ -59,6 +60,21 @@ const MONACO_THEMES: Record<Theme, string> = {
   light: 'offervia-light',
 }
 
+const defineThemes = (monaco: Monaco) => {
+  monaco.editor.defineTheme('offervia-dark', {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [],
+    colors: { 'editor.background': '#1a1d24' },
+  })
+  monaco.editor.defineTheme('offervia-light', {
+    base: 'vs',
+    inherit: true,
+    rules: [],
+    colors: { 'editor.background': '#f7f8fa' },
+  })
+}
+
 interface Props {
   problem: LeetCodeProblem
   theme: Theme
@@ -70,8 +86,11 @@ export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeS
   const progress = useSyncExternalStore(subscribeProgress, getProgressSnapshot)
   const passed = progress[`${tab}:${problem.id}`] === 'passed'
 
+  const solutionLangs = Object.keys(problem.solutions ?? {})
+
   const [showSolution, setShowSolution] = useState(false)
   const [showHint, setShowHint] = useState(false)
+  const [solutionLang, setSolutionLang] = useState(solutionLangs[0] ?? '')
   const [lang, setLang] = useState(defaultLang)
   const [code, setCode] = useState(DEFAULT_CODE[defaultLang] ?? DEFAULT_CODE.TypeScript)
   const [aiResult, setAiResult] = useState('')
@@ -84,6 +103,7 @@ export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeS
   useEffect(() => {
     setShowSolution(false)
     setShowHint(false)
+    setSolutionLang(Object.keys(problem.solutions ?? {})[0] ?? '')
     setAiResult('')
     setAiError('')
     setAiHint('')
@@ -173,8 +193,47 @@ export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeS
 
       {showSolution && (
         <div className="reveal-block solution-block">
-          <span className="reveal-label">参考题解</span>
-          <pre className="code-block"><code>{problem.solution}</code></pre>
+          <div className="solution-head">
+            <span className="reveal-label">参考题解</span>
+            {solutionLangs.length > 0 && (
+              <div className="lang-tabs">
+                {solutionLangs.map(l => (
+                  <button
+                    key={l}
+                    className={`lang-tab ${solutionLang === l ? 'active' : ''}`}
+                    onClick={() => setSolutionLang(l)}
+                  >{l}</button>
+                ))}
+              </div>
+            )}
+          </div>
+          {solutionLangs.length === 0 ? (
+            <p className="solution-empty">这道题暂无参考题解</p>
+          ) : (
+            <div className="solution-editor">
+              <Editor
+                height={`${Math.min(460, Math.max(120, (problem.solutions[solutionLang] ?? '').split('\n').length * 19 + 24))}px`}
+                language={MONACO_LANG[solutionLang] ?? 'plaintext'}
+                value={problem.solutions[solutionLang]}
+                theme={MONACO_THEMES[theme]}
+                beforeMount={defineThemes}
+                options={{
+                  readOnly: true,
+                  fontSize: 12,
+                  fontFamily: "'Space Mono', monospace",
+                  minimap: { enabled: false },
+                  lineNumbers: 'on',
+                  scrollBeyondLastLine: false,
+                  wordWrap: 'on',
+                  padding: { top: 12, bottom: 12 },
+                  renderLineHighlight: 'none',
+                  contextmenu: false,
+                  folding: false,
+                  scrollbar: { verticalScrollbarSize: 6, horizontalScrollbarSize: 6 },
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -198,20 +257,7 @@ export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeS
             value={code}
             onChange={v => setCode(v ?? '')}
             theme={MONACO_THEMES[theme]}
-            beforeMount={monaco => {
-              monaco.editor.defineTheme('offervia-dark', {
-                base: 'vs-dark',
-                inherit: true,
-                rules: [],
-                colors: { 'editor.background': '#1a1d24' },
-              })
-              monaco.editor.defineTheme('offervia-light', {
-                base: 'vs',
-                inherit: true,
-                rules: [],
-                colors: { 'editor.background': '#f7f8fa' },
-              })
-            }}
+            beforeMount={defineThemes}
             options={{
               fontSize: 13,
               fontFamily: "'Space Mono', monospace",
