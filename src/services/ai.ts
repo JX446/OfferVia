@@ -1,6 +1,7 @@
 import { getConfig, buildUrl } from './config'
 import type { AiConfig } from './config'
 import { httpRequest, describeHttpError, parseJson, isDesktop } from './http'
+import type { HttpResponse } from './http'
 
 export interface AiMessage {
   role: 'user' | 'assistant'
@@ -9,7 +10,7 @@ export interface AiMessage {
 
 // Reasoning models spend part of this budget on thinking before emitting text,
 // so a small value leaves nothing for the visible answer.
-const MAX_TOKENS = 4096
+const MAX_TOKENS = 8192
 
 const FORMAT_RULE = '\n输出使用 Markdown；公式请用纯文本或代码块表达，不要使用 LaTeX 语法（如 \\( \\)、\\[ \\]、$）。'
 
@@ -29,9 +30,17 @@ async function callAI(
     : callOpenAI(cfg, messages, systemPrompt, maxTokens)
 }
 
-async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: string, maxTokens: number): Promise<string> {
+interface AnthropicContent {
+  content?: { type: string; text?: string }[]
+  stop_reason?: string
+}
+
+async function requestAnthropic(
+  cfg: AiConfig,
+  body: Record<string, unknown>,
+): Promise<HttpResponse> {
   const url = buildUrl(cfg.baseUrl, '/v1/messages')
-  const res = await httpRequest({
+  return httpRequest({
     url,
     method: 'POST',
     headers: {
@@ -40,35 +49,64 @@ async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: strin
       'anthropic-version': '2023-06-01',
       ...(isDesktop() ? {} : { 'anthropic-dangerous-direct-browser-access': 'true' }),
     },
-    body: JSON.stringify({
-      model: cfg.model,
-      max_tokens: maxTokens,
-      system,
-      messages,
-    }),
+    body: JSON.stringify(body),
   })
+}
 
+function anthropicText(res: HttpResponse): { text: string; stopReason?: string } {
   if (!res.ok) throw new Error(describeHttpError(res.status, res.text))
+  const data = parseJson<AnthropicContent>(res.text)
+  return {
+    text: data.content?.find(b => b.type === 'text')?.text?.trim() ?? '',
+    stopReason: data.stop_reason,
+  }
+}
 
-  const data = parseJson<{
-    content?: { type: string; text?: string }[]
-    stop_reason?: string
-  }>(res.text)
+async function callAnthropic(cfg: AiConfig, messages: AiMessage[], system: string, maxTokens: number): Promise<string> {
+  const base = { model: cfg.model, system, messages }
 
-  const text = data.content?.find(b => b.type === 'text')?.text?.trim() ?? ''
+  // 首选：关闭推理模型的思考，避免 thinking 吃掉输出额度。
+  // 端点不支持该字段时会返回 400，自动去掉后重试。
+  let res = await requestAnthropic(cfg, { ...base, max_tokens: maxTokens, thinking: { type: 'disabled' } })
+  if (res.status === 400) {
+    res = await requestAnthropic(cfg, { ...base, max_tokens: maxTokens })
+  }
+
+  let result = anthropicText(res)
+  let text = result.text
+
+  // 仍被 max_tokens 截断且无正文（思考过长的兜底）：用大额度 + 关思考重试一次。
+  if (!text && result.stopReason === 'max_tokens') {
+    res = await requestAnthropic(cfg, { ...base, max_tokens: IMPORT_MAX_TOKENS, thinking: { type: 'disabled' } })
+    if (res.status === 400) {
+      res = await requestAnthropic(cfg, { ...base, max_tokens: IMPORT_MAX_TOKENS })
+    }
+    result = anthropicText(res)
+    text = result.text
+  }
+
   if (!text) {
     throw new Error(
-      data.stop_reason === 'max_tokens'
-        ? '模型把输出额度全用在思考阶段了，没有生成正文。请换用非推理模型，或重试。'
+      result.stopReason === 'max_tokens'
+        ? '模型输出仍被截断，没有生成正文。请换用非推理模型，或减少输入内容后重试。'
         : '接口返回了空内容，请重试或更换模型。',
     )
   }
   return text
 }
 
-async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string, maxTokens: number): Promise<string> {
+interface OpenAIContent {
+  choices?: { message?: { content?: string }; finish_reason?: string }[]
+}
+
+async function requestOpenAI(
+  cfg: AiConfig,
+  messages: AiMessage[],
+  system: string,
+  maxTokens: number,
+): Promise<HttpResponse> {
   const url = buildUrl(cfg.baseUrl, '/v1/chat/completions')
-  const res = await httpRequest({
+  return httpRequest({
     url,
     method: 'POST',
     headers: {
@@ -84,18 +122,31 @@ async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string, 
       ],
     }),
   })
+}
 
+function openaiText(res: HttpResponse): { text: string; finishReason?: string } {
   if (!res.ok) throw new Error(describeHttpError(res.status, res.text))
+  const data = parseJson<OpenAIContent>(res.text)
+  return {
+    text: data.choices?.[0]?.message?.content?.trim() ?? '',
+    finishReason: data.choices?.[0]?.finish_reason,
+  }
+}
 
-  const data = parseJson<{
-    choices?: { message?: { content?: string }; finish_reason?: string }[]
-  }>(res.text)
+async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string, maxTokens: number): Promise<string> {
+  let result = openaiText(await requestOpenAI(cfg, messages, system, maxTokens))
+  let text = result.text
 
-  const text = data.choices?.[0]?.message?.content?.trim() ?? ''
+  // 推理模型把额度耗尽在思考阶段、正文为空时，用大额度重试一次。
+  if (!text && result.finishReason === 'length') {
+    result = openaiText(await requestOpenAI(cfg, messages, system, IMPORT_MAX_TOKENS))
+    text = result.text
+  }
+
   if (!text) {
     throw new Error(
-      data.choices?.[0]?.finish_reason === 'length'
-        ? '模型输出达到长度上限，未生成正文。请换用非推理模型，或重试。'
+      result.finishReason === 'length'
+        ? '模型输出仍被截断，没有生成正文。请换用非推理模型，或减少输入内容后重试。'
         : '接口返回了空内容，请重试或更换模型。',
     )
   }
