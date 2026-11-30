@@ -1,5 +1,7 @@
 .bt-detail {
+  width: 100%;
   max-width: 1080px;
+  margin: 0 auto;
   padding: 34px 44px 60px;
   display: flex;
   flex-direction: column;
