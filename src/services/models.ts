@@ -76,3 +76,49 @@ export async function fetchModels(cfg: AiConfig): Promise<string[]> {
 
   throw new Error(describeHttpError(res.status, res.text))
 }
+
+// 记住每个接口上次拉到的模型列表，重新打开设置时直接复用。
+const CACHE_KEY = 'offervia_model_cache'
+const CACHE_LIMIT = 12
+
+interface CacheEntry {
+  models: string[]
+  fetchedAt: number
+}
+
+type CacheStore = Record<string, CacheEntry>
+
+function cacheKey(cfg: Pick<AiConfig, 'provider' | 'baseUrl'>): string {
+  const base = cfg.baseUrl.trim().replace(/\/+$/, '').toLowerCase()
+  return `${cfg.provider}|${base}`
+}
+
+function readCache(): CacheStore {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY)
+    const parsed = raw ? (JSON.parse(raw) as CacheStore) : {}
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export function getCachedModels(cfg: Pick<AiConfig, 'provider' | 'baseUrl'>): string[] | null {
+  const entry = readCache()[cacheKey(cfg)]
+  if (!entry || !Array.isArray(entry.models) || entry.models.length === 0) return null
+  return entry.models
+}
+
+export function saveCachedModels(cfg: Pick<AiConfig, 'provider' | 'baseUrl'>, models: string[]) {
+  if (!cfg.baseUrl.trim() || models.length === 0) return
+
+  const cache = readCache()
+  cache[cacheKey(cfg)] = { models, fetchedAt: Date.now() }
+
+  const trimmed = Object.entries(cache)
+    .sort((a, b) => b[1].fetchedAt - a[1].fetchedAt)
+    .slice(0, CACHE_LIMIT)
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(trimmed)))
+  } catch {}
+}

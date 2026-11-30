@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { getConfig, saveConfig, getDefaultBaseUrl, getDefaultModel } from '../services/config'
 import type { AiConfig } from '../services/config'
-import { fetchModels } from '../services/models'
+import { fetchModels, getCachedModels, saveCachedModels } from '../services/models'
 import { detectProvider } from '../services/detect'
 import { isDesktop } from '../services/http'
 import './SettingsModal.css'
@@ -32,7 +32,7 @@ export default function SettingsModal({ onClose }: Props) {
   const [saved, setSaved] = useState(false)
   const [customModel, setCustomModel] = useState(false)
 
-  const [models, setModels] = useState<string[] | null>(null)
+  const [models, setModels] = useState<string[] | null>(() => getCachedModels(getConfig()))
   const [modelsLoading, setModelsLoading] = useState(false)
   const [modelsError, setModelsError] = useState('')
   const [modelQuery, setModelQuery] = useState('')
@@ -88,6 +88,7 @@ export default function SettingsModal({ onClose }: Props) {
       const resolved = await detectAndApply(cfg)
       const list = await fetchModels(resolved)
       setModels(list)
+      saveCachedModels(resolved, list)
       if (!list.includes(resolved.model)) {
         setCfg(prev => ({ ...prev, model: list[0] }))
       }
@@ -140,7 +141,12 @@ export default function SettingsModal({ onClose }: Props) {
               type="text"
               className="setting-input"
               value={cfg.baseUrl}
-              onChange={e => { setCfg(p => ({ ...p, baseUrl: e.target.value })); setModels(null) }}
+              onChange={e => {
+                const baseUrl = e.target.value
+                setCfg(p => ({ ...p, baseUrl }))
+                setModels(getCachedModels({ provider: cfg.provider, baseUrl }))
+                setModelsError('')
+              }}
               placeholder={getDefaultBaseUrl(cfg.provider)}
             />
             <p className="setting-desc">
