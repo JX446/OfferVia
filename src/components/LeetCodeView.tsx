@@ -156,7 +156,9 @@ export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeS
         <div className="detail-title-row">
           <span className={`diff-badge lg ${DIFF_COLOR[problem.difficulty]}`}>{problem.difficulty}</span>
           <h1 className="detail-title">
-            {isCustomId(problem.id) ? problem.titleZh : `#${problem.id} ${problem.titleZh}`}
+            {tab === 'leetcode' && !isCustomId(problem.id)
+              ? `#${problem.id} ${problem.titleZh}`
+              : problem.titleZh}
           </h1>
           {isCustomId(problem.id) && <span className="custom-badge">自定义</span>}
         </div>
