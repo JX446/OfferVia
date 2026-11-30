@@ -4,7 +4,7 @@
   "description": "OfferVia — 面试助手：算法刷题、LLM 八股、智力题，支持 AI 判题与提示",
   "author": "DJY",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.2",
   "main": "electron/main.cjs",
   "repository": {
     "type": "git",
@@ -15,7 +15,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "electron:dev": "node scripts/dev-electron.cjs",
-    "electron:build": "npm run build && electron-builder --win",
+    "electron:build": "node scripts/electron-build.cjs",
     "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icon.ps1 && node scripts/pack-ico.cjs"
   },
   "build": {
