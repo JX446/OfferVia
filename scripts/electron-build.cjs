@@ -18,8 +18,16 @@ function tagVersion() {
   }
 }
 
+// 默认走国内镜像，避免下载 Electron/NSIS 资源时超时。
+const env = {
+  ...process.env,
+  ELECTRON_MIRROR: process.env.ELECTRON_MIRROR || 'https://npmmirror.com/mirrors/electron/',
+  ELECTRON_BUILDER_BINARIES_MIRROR:
+    process.env.ELECTRON_BUILDER_BINARIES_MIRROR || 'https://npmmirror.com/mirrors/electron-builder-binaries/',
+}
+
 function run(cmd, args) {
-  return spawnSync(cmd, args, { stdio: 'inherit', shell: true }).status === 0
+  return spawnSync(cmd, args, { stdio: 'inherit', shell: true, env }).status === 0
 }
 
 const version = tagVersion()

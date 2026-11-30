@@ -144,3 +144,21 @@
   font-weight: 500;
 }
 .settings-btn:hover { color: var(--text); border-color: var(--border-2); }
+
+.settings-label { flex-shrink: 0; }
+
+.model-tag {
+  margin-left: auto;
+  min-width: 0;
+  max-width: 110px;
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

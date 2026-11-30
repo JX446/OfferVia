@@ -7,6 +7,7 @@ import SettingsModal from './components/SettingsModal'
 import ImportModal from './components/ImportModal'
 import { subscribeLibrary, getLibrarySnapshot, isCustomId } from './services/library'
 import { subscribeProgress, getProgressSnapshot } from './services/progress'
+import { getConfig } from './services/config'
 import { getInitialTheme, applyTheme } from './theme'
 import type { Theme } from './theme'
 import './App.css'
@@ -28,6 +29,10 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
+  const [aiModel, setAiModel] = useState(() => {
+    const cfg = getConfig()
+    return cfg.apiKey ? cfg.model : ''
+  })
 
   useEffect(() => {
     applyTheme(theme)
@@ -73,6 +78,7 @@ export default function App() {
         expandedTab={expandedTab}
         selectedId={selected[tab]}
         theme={theme}
+        aiModel={aiModel}
         onToggleExpand={handleTabHeaderClick}
         onSelect={id => setSelected(prev => ({ ...prev, [tab]: id }))}
         onToggleTheme={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}
@@ -98,7 +104,15 @@ export default function App() {
         {tab === 'bagu' && <BaguView questionId={selected.bagu} library={library} />}
         {tab === 'brainteaser' && <BrainTeaserView teaserId={selected.brainteaser} library={library} />}
       </main>
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      {showSettings && (
+        <SettingsModal
+          onClose={() => {
+            setShowSettings(false)
+            const cfg = getConfig()
+            setAiModel(cfg.apiKey ? cfg.model : '')
+          }}
+        />
+      )}
       {showImport && (
         <ImportModal
           onClose={() => setShowImport(false)}

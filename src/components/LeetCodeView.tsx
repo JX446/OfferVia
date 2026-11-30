@@ -34,13 +34,7 @@ const MONACO_LANG: Record<string, string> = {
   'C++': 'cpp',
 }
 
-function AiResult({ result, loading, error }: { result: string; loading: boolean; error: string }) {
-  if (loading) return (
-    <div className="ai-result loading">
-      <span className="ai-spinner" />
-      <span>AI 正在判题中…</span>
-    </div>
-  )
+function AiResult({ result, error }: { result: string; error: string }) {
   if (error) return <div className="ai-result error">{error}</div>
   if (!result) return null
 
@@ -319,7 +313,7 @@ export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeS
         </div>
       </div>
 
-      <AiResult result={aiResult} loading={aiLoading} error={aiError} />
+      <AiResult result={aiResult} error={aiError} />
 
       {(hintLoading || aiHint || hintError) && (
         <div className={`ai-result ${hintLoading ? 'loading' : hintError ? 'error' : 'success hint-style'}`}>

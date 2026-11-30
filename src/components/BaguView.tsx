@@ -132,9 +132,8 @@ export default function BaguView({ questionId, library }: Props) {
         </div>
       </div>
 
-      {(hintLoading || aiHint || hintError) && (
-        <div className={`ai-result-block ${hintLoading ? 'loading' : hintError ? 'error' : 'hint-style'}`}>
-          {hintLoading && <><span className="ai-spinner" /><span>AI 正在生成提示…</span></>}
+      {(aiHint || hintError) && (
+        <div className={`ai-result-block ${hintError ? 'error' : 'hint-style'}`}>
           {hintError && <span>{hintError}</span>}
           {aiHint && (
             <>
@@ -145,9 +144,8 @@ export default function BaguView({ questionId, library }: Props) {
         </div>
       )}
 
-      {(aiLoading || aiResult || aiError) && (
-        <div className={`ai-result-block ${aiLoading ? 'loading' : aiError ? 'error' : 'success'}`}>
-          {aiLoading && <><span className="ai-spinner" /><span>AI 正在评价中…</span></>}
+      {(aiResult || aiError) && (
+        <div className={`ai-result-block ${aiError ? 'error' : 'success'}`}>
           {aiError && <span>{aiError}</span>}
           {aiResult && (
             <>
