@@ -18,6 +18,7 @@ export default function App() {
   const progress = useSyncExternalStore(subscribeProgress, getProgressSnapshot)
 
   const [tab, setTab] = useState<Tab>('leetcode')
+  const [expandedTab, setExpandedTab] = useState<Tab | null>('leetcode')
   const [selected, setSelected] = useState<Record<Tab, number>>({
     leetcode: library.leetcode[0].id,
     llmcode: library.llmcode[0].id,
@@ -45,12 +46,19 @@ export default function App() {
           : library.brainteaser
   }
 
+  function handleTabHeaderClick(t: Tab) {
+    const willCollapse = expandedTab === t
+    setExpandedTab(willCollapse ? null : t)
+    if (!willCollapse) setTab(t)
+  }
+
   function handleImported(counts: Record<Tab, number>) {
     const order: Tab[] = ['leetcode', 'llmcode', 'bagu', 'brainteaser']
     const target = order.find(t => counts[t] > 0)
     if (!target) return
 
     setTab(target)
+    setExpandedTab(target)
     const list = library[target] as { id: number }[]
     const firstNew = list.filter(item => isCustomId(item.id)).slice(-counts[target])[0]
     if (firstNew) setSelected(prev => ({ ...prev, [target]: firstNew.id }))
@@ -62,9 +70,10 @@ export default function App() {
         library={library}
         progress={progress}
         activeTab={tab}
+        expandedTab={expandedTab}
         selectedId={selected[tab]}
         theme={theme}
-        onTabChange={setTab}
+        onToggleExpand={handleTabHeaderClick}
         onSelect={id => setSelected(prev => ({ ...prev, [tab]: id }))}
         onToggleTheme={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}
         onSettings={() => setShowSettings(true)}

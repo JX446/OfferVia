@@ -56,6 +56,8 @@ function AiResult({ result, loading, error }: { result: string; loading: boolean
   )
 }
 
+const CODE_FONT = "'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Space Mono', Consolas, 'Courier New', monospace"
+
 const MONACO_THEMES: Record<Theme, string> = {
   dark: 'offervia-dark',
   light: 'offervia-light',
@@ -216,20 +218,22 @@ export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeS
           ) : (
             <div className="solution-editor">
               <Editor
-                height={`${Math.min(460, Math.max(120, (problem.solutions[solutionLang] ?? '').split('\n').length * 19 + 24))}px`}
+                height={`${Math.min(520, Math.max(140, (problem.solutions[solutionLang] ?? '').split('\n').length * 22 + 28))}px`}
                 language={MONACO_LANG[solutionLang] ?? 'plaintext'}
                 value={problem.solutions[solutionLang]}
                 theme={MONACO_THEMES[theme]}
                 beforeMount={defineThemes}
                 options={{
                   readOnly: true,
-                  fontSize: 12,
-                  fontFamily: "'Space Mono', monospace",
+                  fontSize: 13,
+                  lineHeight: 22,
+                  fontFamily: CODE_FONT,
+                  fontLigatures: true,
                   minimap: { enabled: false },
                   lineNumbers: 'on',
                   scrollBeyondLastLine: false,
                   wordWrap: 'on',
-                  padding: { top: 12, bottom: 12 },
+                  padding: { top: 14, bottom: 14 },
                   renderLineHighlight: 'none',
                   contextmenu: false,
                   folding: false,
@@ -264,7 +268,9 @@ export default function LeetCodeView({ problem, theme, tab, defaultLang = 'TypeS
             beforeMount={defineThemes}
             options={{
               fontSize: 13,
-              fontFamily: "'Space Mono', monospace",
+              lineHeight: 22,
+              fontFamily: CODE_FONT,
+              fontLigatures: true,
               minimap: { enabled: false },
               lineNumbers: 'on',
               scrollBeyondLastLine: false,

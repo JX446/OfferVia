@@ -35,9 +35,10 @@ interface Props {
   library: Library
   progress: Record<string, ProgressStatus>
   activeTab: Tab
+  expandedTab: Tab | null
   selectedId: number
   theme: Theme
-  onTabChange: (t: Tab) => void
+  onToggleExpand: (t: Tab) => void
   onSelect: (id: number) => void
   onToggleTheme: () => void
   onSettings: () => void
@@ -48,9 +49,10 @@ export default function Sidebar({
   library,
   progress,
   activeTab,
+  expandedTab,
   selectedId,
   theme,
-  onTabChange,
+  onToggleExpand,
   onSelect,
   onToggleTheme,
   onSettings,
@@ -126,13 +128,14 @@ export default function Sidebar({
     <aside className="sidebar">
       <nav className="sidebar-nav">
         {nav.map(item => {
-          const expanded = activeTab === item.id
+          const active = activeTab === item.id
+          const expanded = expandedTab === item.id
           const passed = item.children.filter(c => c.status === 'passed').length
           return (
             <div key={item.id} className="nav-group">
               <button
-                className={`nav-item ${expanded ? 'active' : ''}`}
-                onClick={() => onTabChange(item.id)}
+                className={`nav-item ${active ? 'active' : ''}`}
+                onClick={() => onToggleExpand(item.id)}
               >
                 <span className="nav-icon">{item.icon}</span>
                 <span className="nav-label">{item.label}</span>
