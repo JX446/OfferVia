@@ -1,3 +1,4 @@
+import AiDestination from './AiDestination'
 import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Tab } from '../App'
@@ -314,6 +315,7 @@ export default function ImportModal({ onClose, onImported }: Props) {
             </div>
           )}
 
+          {mode !== 'backup' && !parsed && <AiDestination />}
           <div className="modal-actions">
             {mode === 'backup' ? (
               <button className="modal-save" onClick={onClose}>完成</button>

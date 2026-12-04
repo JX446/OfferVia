@@ -1,3 +1,4 @@
+import { removeQuestionDrafts } from './drafts'
 import type { Tab } from '../App'
 import { problems } from '../data/leetcode'
  import { llmCodeProblems } from '../data/llmCode'
@@ -61,9 +62,12 @@ function readCustom(): CustomStore {
 function writeCustom(store: CustomStore) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store))
-  } catch {}
+  } catch {
+    return false
+  }
   snapshot = null
   listeners.forEach(fn => fn())
+  return true
 }
 
 export function isCustomId(id: number): boolean {
@@ -147,6 +151,7 @@ function normalizeBagu(raw: unknown): Omit<BaguQuestion, 'id'> {
     question: str(o.question, '未命名题目'),
     answer: str(o.answer),
     keyPoints: strList(o.keyPoints),
+    hint: str(o.hint).trim() || undefined,
     difficulty,
   }
 }
@@ -218,13 +223,19 @@ export function importItems(tab: Tab, items: unknown[]): number {
 
 export function removeCustomItem(tab: Tab, id: number) {
   const custom = readCustom()
-  const key = tab === 'brainteaser' ? 'brainteaser' : tab
-  const list = custom[key] as { id: number }[]
-  writeCustom({ ...custom, [key]: list.filter(item => item.id !== id) })
+  const list = custom[tab] as { id: number }[]
+  if (!list.some(item => item.id === id)) return
+  if (writeCustom({ ...custom, [tab]: list.filter(item => item.id !== id) })) {
+    removeQuestionDrafts(`${tab}:${id}`)
+  }
 }
 
 export function clearCustomLibrary() {
-  writeCustom({ ...EMPTY })
+  const custom = readCustom()
+  if (!writeCustom({ ...EMPTY })) return
+  for (const tab of Object.keys(custom) as Tab[]) {
+    for (const item of custom[tab]) removeQuestionDrafts(`${tab}:${item.id}`)
+  }
 }
 
 export interface LibraryBackup {

@@ -1,7 +1,10 @@
-import { useState, useEffect, useSyncExternalStore } from 'react'
+import AiDestination from './AiDestination'
+import { AiActionButton, AiFeedback, MasteryButton, PracticeHelp } from './PracticeControls'
+import { useState, useRef, useSyncExternalStore } from 'react'
 import { evaluateBagu, hintForBagu } from '../services/ai'
 import { subscribeProgress, getProgressSnapshot, togglePassed, markPracticed } from '../services/progress'
-import type { Library } from '../services/library'
+import type { BaguQuestion } from '../data/bagu'
+import { readDraft, writeDraft } from '../services/drafts'
 import { renderMarkdown } from '../utils/markdown'
 import './BaguView.css'
 
@@ -9,17 +12,15 @@ const DIFF_MAP = { junior: '初级', mid: '中级', senior: '高级' }
 const DIFF_CLS = { junior: 'diff-easy', mid: 'diff-medium', senior: 'diff-hard' }
 
 interface Props {
-  questionId: number
-  library: Library
+  question: BaguQuestion
 }
 
-export default function BaguView({ questionId, library }: Props) {
-  const question = library.bagu.find(q => q.id === questionId) ?? library.bagu[0]
+export default function BaguView({ question }: Props) {
   const progress = useSyncExternalStore(subscribeProgress, getProgressSnapshot)
   const passed = progress[`bagu:${question.id}`] === 'passed'
 
-  const [revealed, setRevealed] = useState(false)
-  const [userAnswer, setUserAnswer] = useState('')
+  const draftKey = 'bagu:' + question.id
+  const [userAnswer, setUserAnswer] = useState(() => readDraft(draftKey) ?? '')
   const [aiResult, setAiResult] = useState('')
   const [aiLoading, setAiLoading] = useState(false)
   const [aiError, setAiError] = useState('')
@@ -27,26 +28,28 @@ export default function BaguView({ questionId, library }: Props) {
   const [hintLoading, setHintLoading] = useState(false)
   const [hintError, setHintError] = useState('')
 
-  useEffect(() => {
-    setRevealed(false)
-    setUserAnswer('')
+  const inputRevision = useRef(0)
+
+  function updateAnswer(answer: string) {
+    inputRevision.current++
+    setUserAnswer(answer)
+    writeDraft(draftKey, answer || null)
     setAiResult('')
     setAiError('')
-    setAiHint('')
-    setHintError('')
-  }, [question.id])
+  }
 
   async function handleEvaluate() {
     if (!userAnswer.trim()) return
+    const revision = inputRevision.current
     setAiLoading(true)
     setAiResult('')
     setAiError('')
     try {
       const result = await evaluateBagu(question.question, userAnswer)
-      setAiResult(result)
+      if (revision === inputRevision.current) setAiResult(result)
       markPracticed('bagu', question.id)
     } catch (e) {
-      setAiError((e as Error).message)
+      if (revision === inputRevision.current) setAiError((e as Error).message)
     } finally {
       setAiLoading(false)
     }
@@ -66,6 +69,8 @@ export default function BaguView({ questionId, library }: Props) {
     }
   }
 
+  const practiceHint = question.hint?.trim() || (question.keyPoints.length ? '试着说明这些概念之间的关系：' + question.keyPoints.join('、') + '。' : '先用一句话定义核心概念，再用一个具体例子解释它解决了什么问题。')
+
   return (
     <div className="bagu-detail">
       <div className="bagu-detail-top">
@@ -82,92 +87,44 @@ export default function BaguView({ questionId, library }: Props) {
         </div>
       </div>
 
-      <div className="answer-editor-section">
-        <div className="editor-header-row">
-          <span className="section-label">你的回答</span>
-          <span className="editor-hint">输入你的理解后，点击 AI 评价</span>
-        </div>
-        <textarea
-          className="answer-textarea"
-          placeholder="在这里写下你对这道题的理解和回答…"
-          value={userAnswer}
-          onChange={e => setUserAnswer(e.target.value)}
-          rows={6}
-        />
-        <div className="editor-actions">
-          <button
-            className="judge-btn"
-            onClick={handleEvaluate}
-            disabled={aiLoading || !userAnswer.trim()}
-          >
-            {aiLoading ? (
-              <><span className="btn-spinner" /> 评价中…</>
-            ) : (
-              <><span>✦</span> AI 评价</>
-            )}
-          </button>
-          <button
-            className="hint-ai-btn"
-            onClick={handleHint}
-            disabled={hintLoading}
-          >
-            {hintLoading ? <><span className="btn-spinner-yellow" /> 提示中…</> : <>💡 AI 提示</>}
-          </button>
-          <button
-            className="reset-btn"
-            onClick={() => { setUserAnswer(''); setAiResult(''); setAiError('') }}
-          >清空</button>
-          <button
-            className={`pass-btn ${passed ? 'active' : ''}`}
-            onClick={() => togglePassed('bagu', question.id)}
-          >
-            {passed ? '✓ 已掌握' : '标记已掌握'}
-          </button>
-          <button
-            className={`ref-btn ${revealed ? 'active' : ''}`}
-            onClick={() => setRevealed(v => !v)}
-          >
-            {revealed ? '隐藏参考答案' : '查看参考答案'}
-          </button>
-        </div>
-      </div>
-
-      {(aiHint || hintError) && (
-        <div className={`ai-result-block ${hintError ? 'error' : 'hint-style'}`}>
-          {hintError && <span>{hintError}</span>}
-          {aiHint && (
-            <>
-              <div className="ai-result-header"><span className="ai-label hint-label-color">AI 提示</span></div>
-              <div className="ai-result-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(aiHint) }} />
-            </>
-          )}
-        </div>
-      )}
-
-      {(aiResult || aiError) && (
-        <div className={`ai-result-block ${aiError ? 'error' : 'success'}`}>
-          {aiError && <span>{aiError}</span>}
-          {aiResult && (
-            <>
-              <div className="ai-result-header"><span className="ai-label">AI 评价结果</span></div>
-              <div className="ai-result-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(aiResult) }} />
-            </>
-          )}
-        </div>
-      )}
-
-      {revealed && (
+      <PracticeHelp hint={practiceHint}>
         <div className="bagu-answer-block">
           <div className="answer-header">
             <span className="section-label">参考答案</span>
-            <button className="hide-btn" onClick={() => setRevealed(false)}>收起</button>
           </div>
           <div
             className="answer-content"
             dangerouslySetInnerHTML={{ __html: renderMarkdown(question.answer) }}
           />
         </div>
-      )}
+      </PracticeHelp>
+
+      <div className="answer-editor-section">
+        <div className="editor-header-row">
+          <span className="section-label">你的回答</span>
+          <span className="editor-hint">写下回答后，可请 AI 评价</span>
+        </div>
+        <textarea
+          className="answer-textarea"
+          placeholder="在这里写下你对这道题的理解和回答…"
+          value={userAnswer}
+          onChange={e => updateAnswer(e.target.value)}
+          rows={6}
+        />
+        <AiDestination />
+        <div className="editor-actions">
+          <AiActionButton action="evaluation" loading={aiLoading} disabled={!userAnswer.trim()} onClick={handleEvaluate} />
+          <AiActionButton action="hint" loading={hintLoading} onClick={handleHint} />
+          <button
+            className="reset-btn"
+            onClick={() => updateAnswer('')}
+          >清空</button>
+          <MasteryButton mastered={passed} onClick={() => togglePassed('bagu', question.id)} />
+        </div>
+      </div>
+
+      <AiFeedback action="evaluation" loading={aiLoading} result={aiResult} error={aiError} />
+      <AiFeedback action="hint" loading={hintLoading} result={aiHint} error={hintError} />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
-import { getConfig, saveConfig, getDefaultBaseUrl, getDefaultModel } from '../services/config'
+import { getConfig, hasConfigLoadError, saveConfig, getDefaultBaseUrl, getDefaultModel } from '../services/config'
 import type { AiConfig } from '../services/config'
 import { fetchModels, getCachedModels, saveCachedModels } from '../services/models'
 import { detectProvider } from '../services/detect'
@@ -8,6 +8,7 @@ import './SettingsModal.css'
 
 interface Props {
   onClose: () => void
+  onSaved: (model: string) => void
 }
 
 const ANTHROPIC_MODELS = [
@@ -27,9 +28,13 @@ const OPENAI_MODELS = [
   'o1-mini',
 ]
 
-export default function SettingsModal({ onClose }: Props) {
+export default function SettingsModal({ onClose, onSaved }: Props) {
   const [cfg, setCfg] = useState<AiConfig>(getConfig())
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(() => hasConfigLoadError()
+    ? '无法加载或迁移已存的 AI 设置，请重新保存设置。'
+    : '')
   const [customModel, setCustomModel] = useState(false)
 
   const [models, setModels] = useState<string[] | null>(() => getCachedModels(getConfig()))
@@ -100,10 +105,19 @@ export default function SettingsModal({ onClose }: Props) {
   }
 
   async function handleSave() {
-    const resolved = await detectAndApply(cfg)
-    saveConfig(resolved)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    setSaving(true)
+    setSaveError('')
+    try {
+      const resolved = await detectAndApply(cfg)
+      await saveConfig(resolved)
+      onSaved(resolved.apiKey ? resolved.model : '')
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } catch {
+      setSaveError('无法保存 AI 设置，请检查系统凭据加密和本地存储是否可用。')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -165,7 +179,9 @@ export default function SettingsModal({ onClose }: Props) {
               placeholder={cfg.provider === 'anthropic' ? 'sk-ant-…' : 'sk-…'}
               autoComplete="off"
             />
-            <p className="setting-desc">密钥仅存储在本地浏览器，不会上传</p>
+            <p className="setting-desc">
+              {isDesktop() ? '在此电脑加密保存，请求时用于服务鉴权。' : '保存在当前浏览器，请求时用于服务鉴权。'}
+            </p>
           </div>
 
           <div className="setting-group">
@@ -236,9 +252,10 @@ export default function SettingsModal({ onClose }: Props) {
             )}
           </div>
 
+          {saveError && <div className="models-error" role="alert">{saveError}</div>}
           <div className="modal-actions">
             <button className="modal-cancel" onClick={onClose}>取消</button>
-            <button className="modal-save" onClick={handleSave}>
+            <button className="modal-save" onClick={handleSave} disabled={saving || detecting || modelsLoading}>
               {saved ? '✓ 已保存' : '保存'}
             </button>
           </div>

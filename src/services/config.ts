@@ -22,16 +22,58 @@ const DEFAULTS: Record<Provider, Omit<AiConfig, 'apiKey'>> = {
   },
 }
 
-export function getConfig(): AiConfig {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as AiConfig
-  } catch {}
-  return { ...DEFAULTS.anthropic, apiKey: '' }
+type StoredConfig = Omit<AiConfig, 'apiKey'> & {
+  apiKey?: string
+  encryptedKey?: string
 }
 
-export function saveConfig(cfg: AiConfig) {
-  localStorage.setItem(KEY, JSON.stringify(cfg))
+let config: AiConfig = { ...DEFAULTS.anthropic, apiKey: '' }
+let loadError = false
+
+export function getConfig(): AiConfig {
+  return config
+}
+
+export function hasConfigLoadError(): boolean {
+  return loadError
+}
+
+export async function initializeConfig() {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return
+    const { apiKey = '', encryptedKey, ...settings } = JSON.parse(raw) as StoredConfig
+    const bridge = window.offerviaBridge
+    if (encryptedKey && bridge) {
+      config = { ...settings, apiKey: await bridge.decryptKey(encryptedKey) }
+    } else {
+      config = { ...settings, apiKey }
+      if (apiKey && bridge) await saveConfig(config)
+    }
+  } catch {
+    loadError = true
+  }
+}
+
+export async function saveConfig(next: AiConfig) {
+  const bridge = window.offerviaBridge
+  const { apiKey, ...settings } = next
+  const stored: StoredConfig = bridge
+    ? { ...settings, encryptedKey: apiKey ? await bridge.encryptKey(apiKey) : undefined }
+    : next
+  localStorage.setItem(KEY, JSON.stringify(stored))
+  config = next
+  loadError = false
+}
+
+export function getAiDestination(): string {
+  const { baseUrl, apiKey } = getConfig()
+  if (!apiKey) return ''
+  try {
+    return new URL(baseUrl).host
+  } catch {
+    return ''
+  }
 }
 
 export function getDefaultBaseUrl(provider: Provider): string {

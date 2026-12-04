@@ -19,6 +19,7 @@
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: var(--modal-shadow);
+  border-top: 2px solid var(--accent-line-2);
 }
 
 .modal-header {

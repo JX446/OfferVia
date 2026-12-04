@@ -69,7 +69,7 @@ export async function fetchModels(cfg: AiConfig): Promise<string[]> {
       }
     }
     throw new Error(
-      '该接口没有提供模型列表端点（404）。这不影响 AI 判题和提示功能，' +
+      '该接口没有提供模型列表端点（404）。这不影响 AI 评价和提示功能，' +
       '请点击右上角「手动输入」直接填写模型名称（例如 deepseek-chat）。',
     )
   }

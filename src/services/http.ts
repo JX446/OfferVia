@@ -26,6 +26,8 @@ interface SaveResult {
 }
 
 interface Bridge {
+  encryptKey: (key: string) => Promise<string>
+  decryptKey: (key: string) => Promise<string>
   request: (opts: HttpOptions) => Promise<BridgeResult>
   setNativeTheme?: (theme: string) => void
   saveFile?: (payload: { defaultName?: string; content: string }) => Promise<SaveResult>

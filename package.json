@@ -4,7 +4,7 @@
   "description": "OfferVia — 面试助手：算法刷题、LLM 八股、智力题，支持 AI 判题与提示",
   "author": "DJY",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.3.4",
   "main": "electron/main.cjs",
   "repository": {
     "type": "git",
@@ -47,12 +47,11 @@
       "shortcutName": "OfferVia"
     }
   },
-  "dependencies": {
-    "@monaco-editor/react": "^4.7.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
   "devDependencies": {
+    "@monaco-editor/react": "^4.7.0",
+    "monaco-editor": "0.58.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

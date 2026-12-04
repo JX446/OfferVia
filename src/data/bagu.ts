@@ -4,6 +4,7 @@ export interface BaguQuestion {
   question: string
   answer: string
   keyPoints: string[]
+  hint?: string
   difficulty: 'junior' | 'mid' | 'senior'
 }
 
@@ -13,6 +14,7 @@ export const baguQuestions: BaguQuestion[] = [
     category: 'Transformer',
     question: '详细解释 Transformer 中 Scaled Dot-Product Attention 的计算过程及为何要缩放',
     difficulty: 'mid',
+    hint: '把注意力拆成打分、归一化和加权求和三步。试想如果点积的幅度随维度变大，归一化后会发生什么。',
     keyPoints: ['Q K V 矩阵', 'softmax', '缩放因子 √d_k', '数值稳定性'],
     answer: `Scaled Dot-Product Attention 是 Transformer 的核心组件。
 
@@ -37,6 +39,7 @@ Attention(Q, K, V) = softmax(QK^T / √d_k) · V
     category: 'Transformer',
     question: 'Multi-Head Attention 相比 Single-Head Attention 有什么优势？',
     difficulty: 'mid',
+    hint: '想想同一个词能同时与句子里的哪些信息建立关系。多个注意力头分别处理什么，最后又如何合在一起？',
     keyPoints: ['多子空间', '并行计算', '不同粒度关注', '拼接投影'],
     answer: `Multi-Head Attention 将注意力计算拆分为 h 个"头"，每个头独立在低维子空间中执行注意力。
 
@@ -65,6 +68,7 @@ MultiHead(Q,K,V) = Concat(head_1,...,head_h) · W^O
     category: '预训练与微调',
     question: '解释 LoRA（Low-Rank Adaptation）的原理，以及它相比全量微调的优缺点',
     difficulty: 'senior',
+    hint: '先确定微调时哪部分权重保持固定。再画出两块低秩矩阵的形状，想想它们的乘积如何匹配原权重。',
     keyPoints: ['低秩分解', '可训练参数量', '冻结原始权重', 'r 超参数'],
     answer: `LoRA 基于假设：预训练模型权重的更新矩阵 ΔW 是低秩的。
 
@@ -94,6 +98,7 @@ W = W₀ + ΔW = W₀ + BA
     category: '预训练与微调',
     question: '什么是 RLHF？简述从 SFT 到 RM 训练再到 PPO 的完整流程',
     difficulty: 'senior',
+    hint: '按训练先后画一条流程线。每一步分别用什么数据，又给下一步提供了什么？',
     keyPoints: ['SFT', 'Reward Model', 'PPO', 'KL 散度约束'],
     answer: `RLHF（Reinforcement Learning from Human Feedback）是将人类偏好注入 LLM 的核心方法，ChatGPT/InstructGPT 均采用此方案。
 
@@ -125,6 +130,7 @@ W = W₀ + ΔW = W₀ + BA
     category: 'RAG',
     question: '解释 RAG（检索增强生成）的工作原理，以及它解决了 LLM 的哪些核心问题',
     difficulty: 'mid',
+    hint: '把问题拆成检索和生成两步。想想当检索结果不相关或知识过时，回答会怎样受影响。',
     keyPoints: ['向量检索', '知识幻觉', '时效性', 'chunk 策略'],
     answer: `RAG（Retrieval-Augmented Generation）将外部知识库与 LLM 生成能力结合。
 
@@ -153,6 +159,7 @@ W = W₀ + ΔW = W₀ + BA
     category: 'Prompt Engineering',
     question: '列举并解释常用的 Prompt Engineering 技巧，以及它们的适用场景',
     difficulty: 'junior',
+    hint: '用同一个任务比较有无示例、角色或推理要求的提示词，想想它们分别改变了模型的哪些输入信息。',
     keyPoints: ['CoT', 'Few-shot', 'Role prompting', 'Self-consistency'],
     answer: `Prompt Engineering 是在不修改模型权重的前提下，通过设计 prompt 引导 LLM 输出更好结果的方法。
 
@@ -193,6 +200,7 @@ You are an expert in distributed systems with 10 years of experience...
     category: '模型架构',
     question: '解释 KV Cache 的原理，它如何加速 LLM 推理，有哪些内存管理挑战？',
     difficulty: 'senior',
+    hint: '用生成第三个 token 举例，列出前两个 token 已经计算过的量。哪些量可以复用，哪些量每一步都要重新算？',
     keyPoints: ['自回归解码', 'Key/Value 缓存', 'PagedAttention', '显存占用'],
     answer: `KV Cache 是 LLM 推理中最重要的优化，解决了自回归解码中的重复计算问题。
 
@@ -228,6 +236,7 @@ Transformer 解码是自回归的：生成第 t 个 token 时，需要对前 t-1
     category: '评估与对齐',
     question: 'LLM 评估有哪些主要方法？各自的优缺点是什么？',
     difficulty: 'mid',
+    hint: '选一个具体任务，先想想自动评分和人工评价分别擅长发现什么错误，再考虑两者冲突时怎么判断。',
     keyPoints: ['基准测试', 'LLM-as-Judge', '人工评估', 'RLHF 奖励信号'],
     answer: `LLM 评估是当前研究的核心难题，"指标好不代表模型好"是业界共识。
 

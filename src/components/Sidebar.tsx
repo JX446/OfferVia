@@ -128,7 +128,11 @@ export default function Sidebar({
 
   return (
     <aside className="sidebar">
-      <nav className="sidebar-nav">
+      <div className="sidebar-brand">
+        <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width="36" height="36" />
+        <span>OfferVia</span>
+      </div>
+      <nav className="sidebar-nav" aria-label="题库">
         {nav.map(item => {
           const active = activeTab === item.id
           const expanded = expandedTab === item.id
@@ -137,11 +141,12 @@ export default function Sidebar({
             <div key={item.id} className="nav-group">
               <button
                 className={`nav-item ${active ? 'active' : ''}`}
+                aria-expanded={expanded}
                 onClick={() => onToggleExpand(item.id)}
               >
                 <span className="nav-icon">{item.icon}</span>
                 <span className="nav-label">{item.label}</span>
-                <span className="nav-progress" title={`已通过 ${passed} / 共 ${item.children.length}`}>
+                <span className="nav-progress" title={`已掌握 ${passed} / 共 ${item.children.length}`}>
                   {passed}/{item.children.length}
                 </span>
                 <span className={`nav-caret ${expanded ? 'open' : ''}`}>
@@ -157,6 +162,7 @@ export default function Sidebar({
                     <button
                       key={child.id}
                       className={`nav-child ${selectedId === child.id ? 'active' : ''}`}
+                      aria-current={active && selectedId === child.id ? 'true' : undefined}
                       onClick={() => onSelect(child.id)}
                       title={child.label}
                     >

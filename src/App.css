@@ -9,4 +9,22 @@
   min-width: 0;
   height: 100vh;
   overflow-y: auto;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
+
+@media (max-width: 680px) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .app-main {
+    height: auto;
+    min-height: 0;
+  }
+}
+
+.app-main .editor-header-row { flex-wrap: wrap; gap: 6px; }

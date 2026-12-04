@@ -155,30 +155,45 @@ async function callOpenAI(cfg: AiConfig, messages: AiMessage[], system: string, 
 
 // ── Public functions ──────────────────────────────────────────────────────────
 
+const PRACTICE_TONE = '用简洁、直接、友善的中文回答，结合候选人实际提交的内容。'
+
+const EVALUATION_SYSTEM = PRACTICE_TONE + `
+你是一位严谨的面试教练。按以下四个小标题顺序输出，每节简短具体：
+### 总评
+给出 0–10 分及一句总结。
+### 做得好的地方
+指出有依据的亮点。
+### 优先改进
+指出最重要的 1–3 个问题，说明原因。
+### 下一步练习
+给出一个可以马上完成的练习。
+` + FORMAT_RULE
+
+const HINT_SYSTEM = PRACTICE_TONE + `
+你是一位面试教练。只给两条循序渐进的提示，每条一到两句，使用编号列表。
+第一条给一个切入点，第二条用一个问题引导自查或推进思路。
+保留思考空间，避免给出答案、完整推导或可直接提交的代码。
+` + FORMAT_RULE
+
 export async function hintForProblem(
   problemTitle: string,
   problemDescription: string,
   language: string,
   userCode?: string,
 ): Promise<string> {
-  const system = `你是一位耐心的算法教练。给出引导性提示，不要直接给出完整解法。用中文回答，简洁清晰。` + FORMAT_RULE
   const codeSection = userCode?.trim()
-    ? `\n候选人当前代码：\n\`\`\`${language.toLowerCase()}\n${userCode}\n\`\`\``
+    ? `\n当前代码（${language}）：\n\`\`\`${language.toLowerCase()}\n${userCode}\n\`\`\``
     : ''
-  const prompt = `题目：${problemTitle}\n描述：${problemDescription}${codeSection}\n\n请给出1-3条启发性提示，引导候选人自己找到解法，不要直接给出代码或完整算法步骤。`
-  return callAI([{ role: 'user', content: prompt }], system)
+  const prompt = `题目：${problemTitle}\n描述：${problemDescription}${codeSection}`
+  return callAI([{ role: 'user', content: prompt }], HINT_SYSTEM)
 }
 
 export async function hintForBagu(question: string): Promise<string> {
-  const system = `你是一位技术面试教练。给出引导性提示帮助候选人自己回忆答案，不要直接回答问题。用中文，简洁。` + FORMAT_RULE
-  const prompt = `面试题：${question}\n\n请给出2-3个关键词或角度提示，帮助候选人理清思路，但不要直接给出答案内容。`
-  return callAI([{ role: 'user', content: prompt }], system)
+  return callAI([{ role: 'user', content: `技术面试题：${question}` }], HINT_SYSTEM)
 }
 
 export async function hintForBrainTeaser(question: string): Promise<string> {
-  const system = `你是一位逻辑思维教练。给出引导性提示，让候选人自己推导出答案，不要揭示答案。用中文，简洁。` + FORMAT_RULE
-  const prompt = `智力题：${question}\n\n请给出1-2条引导性提示，指出解题关键切入点，不要说出答案。`
-  return callAI([{ role: 'user', content: prompt }], system)
+  return callAI([{ role: 'user', content: `智力题：${question}` }], HINT_SYSTEM)
 }
 
 export async function judgeCode(
@@ -187,15 +202,13 @@ export async function judgeCode(
   userCode: string,
   language: string,
 ): Promise<string> {
-  const system = `你是一位严谨、友善的算法面试官。用中文回答，格式清晰。` + FORMAT_RULE
-  const prompt = `题目：${problemTitle}\n\n题目描述：\n${problemDescription}\n\n候选人提交的代码（${language}）：\n\`\`\`${language.toLowerCase()}\n${userCode}\n\`\`\`\n\n请从以下几个维度评判：\n1. **正确性**：逻辑是否正确，有无边界 bug\n2. **时间复杂度**：分析并说明是否最优\n3. **空间复杂度**：分析并说明是否最优\n4. **代码质量**：可读性、命名、风格\n5. **改进建议**：如有更优解法请简要说明\n\n最后给出总体评分（满分 10 分）和一句总结。`
-  return callAI([{ role: 'user', content: prompt }], system)
+  const prompt = `题目：${problemTitle}\n题目描述：\n${problemDescription}\n\n候选人的代码（${language}）：\n\`\`\`${language.toLowerCase()}\n${userCode}\n\`\`\`\n\n根据代码检查正确性、边界情况、适用的时间和空间复杂度及可读性。依据代码推断，避免声称已执行测试。`
+  return callAI([{ role: 'user', content: prompt }], EVALUATION_SYSTEM)
 }
 
 export async function evaluateBagu(question: string, userAnswer: string): Promise<string> {
-  const system = `你是一位经验丰富的技术面试官，专注于前端/全栈领域。用中文回答，格式清晰。` + FORMAT_RULE
-  const prompt = `面试问题：${question}\n\n候选人的回答：\n${userAnswer}\n\n请评估这个回答：\n1. **覆盖度**：是否覆盖了核心知识点\n2. **准确性**：有无错误或误解\n3. **深度**：回答是否有足够深度\n4. **表达**：是否清晰有条理\n5. **补充**：指出遗漏的重要知识点\n\n给出总体评分（满分 10 分）和面试建议。`
-  return callAI([{ role: 'user', content: prompt }], system)
+  const prompt = `技术面试题：${question}\n\n候选人的回答：\n${userAnswer}\n\n检查知识点的准确性、覆盖度、深度和表达条理。`
+  return callAI([{ role: 'user', content: prompt }], EVALUATION_SYSTEM)
 }
 
 export interface ParsedLibrary {
@@ -213,7 +226,7 @@ leetcode 与 llmcode 每题（同一结构）：
 solutions 是"语言名 → 代码"的对象，语言名用 TypeScript / Python / Java / JavaScript / C++。leetcode 题给 TypeScript，llmcode 题用 Python。
 
 bagu 每题：
-{"category":"技术分类","question":"问题","answer":"参考答案（可含 Markdown）","keyPoints":["要点"],"difficulty":"junior|mid|senior"}
+{"category":"技术分类","question":"问题","answer":"参考答案（可含 Markdown）","hint":"一句引导性提示，保留作答空间","keyPoints":["要点"],"difficulty":"junior|mid|senior"}
 
 brainteaser 每题：
 {"category":"分类","question":"题目","hint":"引导提示","answer":"完整解析","difficulty":"easy|medium|hard"}`
@@ -268,7 +281,7 @@ leetcode 与 llmcode 每题（同一结构）：
 solutions 是"语言名 → 代码"的对象，语言名用 TypeScript / Python / Java / JavaScript / C++。leetcode 题请提供 TypeScript（如内容允许也给出 Python），llmcode 题用 Python。
 
 bagu 每题：
-{"category":"技术分类","question":"问题","answer":"参考答案（可含 Markdown）","keyPoints":["要点"],"difficulty":"junior|mid|senior"}
+{"category":"技术分类","question":"问题","answer":"参考答案（可含 Markdown）","hint":"一句引导性提示，保留作答空间","keyPoints":["要点"],"difficulty":"junior|mid|senior"}
 
 brainteaser 每题：
 {"category":"分类","question":"题目","hint":"引导提示","answer":"完整解析","difficulty":"easy|medium|hard"}
@@ -337,7 +350,6 @@ function extractParsedLibrary(raw: string): ParsedLibrary {
 }
 
 export async function evaluateBrainTeaser(question: string, userAnswer: string): Promise<string> {
-  const system = `你是一位考察逻辑思维的面试官。用中文回答，格式清晰。` + FORMAT_RULE
-  const prompt = `智力题：${question}\n\n候选人的解题思路/答案：\n${userAnswer}\n\n请评估：\n1. **结论正确性**：答案是否正确\n2. **思路清晰度**：推理过程是否严密\n3. **方法亮点**：有哪些好的思维方式\n4. **改进点**：思路或表达上哪里可以更好\n5. **标准解法**：简要说明最优解题路径\n\n给出总体评分（满分 10 分）。`
-  return callAI([{ role: 'user', content: prompt }], system)
+  const prompt = `智力题：${question}\n\n候选人的回答：\n${userAnswer}\n\n检查结论、推理过程和假设是否成立，指出最值得查验的一步。`
+  return callAI([{ role: 'user', content: prompt }], EVALUATION_SYSTEM)
 }

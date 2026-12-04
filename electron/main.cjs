@@ -1,11 +1,38 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net } = require('electron')
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, safeStorage } = require('electron')
 const fs = require('fs')
 const path = require('path')
+const { pathToFileURL } = require('node:url')
 
 Menu.setApplicationMenu(null)
 nativeTheme.themeSource = 'dark'
 
 const REQUEST_TIMEOUT_MS = 120000
+const isDev = process.argv.includes('--dev')
+const entryFile = path.join(__dirname, '../dist/index.html')
+const appUrl = isDev ? 'http://localhost:5173/' : pathToFileURL(entryFile).href
+
+async function requireAppFrame(event) {
+  const frame = event.senderFrame
+  if (!frame || frame !== event.sender.mainFrame || frame.url !== appUrl) {
+    throw new Error('Credential access is limited to the OfferVia app window.')
+  }
+  if (!await safeStorage.isAsyncEncryptionAvailable()) {
+    throw new Error('Operating-system credential encryption is unavailable.')
+  }
+}
+
+ipcMain.handle('offervia:encrypt-key', async (event, key) => {
+  await requireAppFrame(event)
+  const encrypted = await safeStorage.encryptStringAsync(key)
+  return encrypted.toString('base64')
+})
+
+ipcMain.handle('offervia:decrypt-key', async (event, encryptedKey) => {
+  await requireAppFrame(event)
+  const encrypted = Buffer.from(encryptedKey, 'base64')
+  const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(encrypted)
+  return shouldReEncrypt ? (await safeStorage.decryptStringAsync(encrypted)).result : result
+})
 
 ipcMain.handle('offervia:request', async (_event, payload) => {
   const { url, method = 'GET', headers = {}, body } = payload ?? {}
@@ -93,8 +120,13 @@ function createWindow() {
     show: false,
   })
 
-  if (process.argv.includes('--dev')) {
-    win.loadURL('http://localhost:5173')
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url !== appUrl) event.preventDefault()
+  })
+
+  if (isDev) {
+    win.loadURL(appUrl)
     win.webContents.openDevTools()
     win.webContents.on('before-input-event', (event, input) => {
       if (input.type !== 'keyDown') return
@@ -106,7 +138,7 @@ function createWindow() {
       }
     })
   } else {
-    win.loadFile(path.join(__dirname, '../dist/index.html'))
+    win.loadFile(entryFile)
   }
 
   win.once('ready-to-show', () => win.show())

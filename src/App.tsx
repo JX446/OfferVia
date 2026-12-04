@@ -38,18 +38,10 @@ export default function App() {
     applyTheme(theme)
   }, [theme])
 
-  function listOf(t: 'leetcode' | 'llmcode'): typeof library.leetcode
-  function listOf(t: 'bagu'): typeof library.bagu
-  function listOf(t: 'brainteaser'): typeof library.brainteaser
-  function listOf(t: Tab) {
-    return t === 'leetcode'
-      ? library.leetcode
-      : t === 'llmcode'
-        ? library.llmcode
-        : t === 'bagu'
-          ? library.bagu
-          : library.brainteaser
-  }
+  const leetcode = library.leetcode.find(p => p.id === selected.leetcode) ?? library.leetcode[0]
+  const llmcode = library.llmcode.find(p => p.id === selected.llmcode) ?? library.llmcode[0]
+  const bagu = library.bagu.find(q => q.id === selected.bagu) ?? library.bagu[0]
+  const brainteaser = library.brainteaser.find(q => q.id === selected.brainteaser) ?? library.brainteaser[0]
 
   function handleTabHeaderClick(t: Tab) {
     const willCollapse = expandedTab === t
@@ -76,7 +68,7 @@ export default function App() {
         progress={progress}
         activeTab={tab}
         expandedTab={expandedTab}
-        selectedId={selected[tab]}
+        selectedId={{ leetcode, llmcode, bagu, brainteaser }[tab].id}
         theme={theme}
         aiModel={aiModel}
         onToggleExpand={handleTabHeaderClick}
@@ -88,29 +80,28 @@ export default function App() {
       <main className="app-main">
         {tab === 'leetcode' && (
           <LeetCodeView
-            problem={listOf('leetcode').find(p => p.id === selected.leetcode) ?? library.leetcode[0]}
+            key={`leetcode:${leetcode.id}`}
+            problem={leetcode}
             theme={theme}
             tab="leetcode"
           />
         )}
         {tab === 'llmcode' && (
           <LeetCodeView
-            problem={listOf('llmcode').find(p => p.id === selected.llmcode) ?? library.llmcode[0]}
+            key={`llmcode:${llmcode.id}`}
+            problem={llmcode}
             theme={theme}
             tab="llmcode"
             defaultLang="Python"
           />
         )}
-        {tab === 'bagu' && <BaguView questionId={selected.bagu} library={library} />}
-        {tab === 'brainteaser' && <BrainTeaserView teaserId={selected.brainteaser} library={library} />}
+        {tab === 'bagu' && <BaguView key={bagu.id} question={bagu} />}
+        {tab === 'brainteaser' && <BrainTeaserView key={brainteaser.id} teaser={brainteaser} />}
       </main>
       {showSettings && (
         <SettingsModal
-          onClose={() => {
-            setShowSettings(false)
-            const cfg = getConfig()
-            setAiModel(cfg.apiKey ? cfg.model : '')
-          }}
+          onClose={() => setShowSettings(false)}
+          onSaved={setAiModel}
         />
       )}
       {showImport && (
